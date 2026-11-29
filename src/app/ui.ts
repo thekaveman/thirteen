@@ -116,10 +116,9 @@ export class UI {
   }
 
   /**
-   * Initializes elements in the ui object.
+   * Binds DOM element references from the page.
    */
-  init(): void {
-    if (typeof document !== "undefined") {
+  #bindDOMElements(): void {
       this.gameMessages = document.getElementById(this.id.gameMessages);
       this.playersHands = document.getElementById(this.id.playersHands);
       this.playArea = document.getElementById(this.id.playArea);
@@ -139,8 +138,12 @@ export class UI {
       this.aiDescription.id = this.id.aiDescription;
       this.addAIPlayerButton = document.getElementById(this.id.addAIPlayerButton);
       this.removeAIPlayerButton = document.getElementById(this.id.removeAIPlayerButton);
+  }
 
-      // Add event listeners that emit events
+  /**
+   * Attaches event listeners that emit UI events.
+   */
+  #bindEventListeners(): void {
       if (this.playButton) this.playButton.addEventListener("click", () => this.emit("playClicked", undefined));
       if (this.passButton) this.passButton.addEventListener("click", () => this.emit("passClicked", undefined));
       if (this.resignButton) this.resignButton.addEventListener("click", () => this.emit("resignClicked", undefined));
@@ -152,6 +155,15 @@ export class UI {
         this.addAIPlayerButton.addEventListener("click", () => this.emit("addAIPlayerClicked", undefined));
       if (this.removeAIPlayerButton)
         this.removeAIPlayerButton.addEventListener("click", () => this.emit("removeAIPlayerClicked", undefined));
+  }
+
+  /**
+   * Initializes elements in the ui object.
+   */
+  init(): void {
+    if (typeof document !== "undefined") {
+      this.#bindDOMElements();
+      this.#bindEventListeners();
     }
     // Footer version is static — render it as soon as UI is initialized
     this.updateFooterVersion();
