@@ -375,6 +375,16 @@ export class UI {
    */
   renderPlayerHand(playerIndex: number, handDiv: HTMLElement): void {
     const player = this.gameClient.getPlayers(playerIndex) as Player;
+
+    this.#renderPlayerLabel(playerIndex, player, handDiv);
+    this.#renderGamesCounter(playerIndex, handDiv);
+    this.#renderCards(playerIndex, handDiv);
+    this.#renderPassedBadge(playerIndex, handDiv);
+    this.#renderCardCount(playerIndex, handDiv);
+  }
+
+  /** Builds the player label text (title + winner suffix). */
+  #buildPlayerLabel(playerIndex: number, player: Player): string {
     let text = `Player ${playerIndex + 1}`;
 
     if (player.type === PLAYER_TYPES.AI) {
@@ -394,32 +404,47 @@ export class UI {
       text += " (Winner!)";
     }
 
-    let h2 = handDiv.querySelector("h2") as HTMLElement | null;
-    if (!h2) {
-      h2 = document.createElement("h2");
-      handDiv.prepend(h2);
-    }
-    h2.textContent = text;
+    return text;
+  }
 
-    let gamesCounterEl = handDiv.querySelector(".games-counter") as HTMLElement | null;
-    if (!gamesCounterEl) {
-      gamesCounterEl = document.createElement("p");
-      gamesCounterEl.classList.add("games-counter");
-      handDiv.appendChild(gamesCounterEl);
+  /** Ensures an element matching a selector exists inside parent, returning it. */
+  #ensureEl(parent: HTMLElement, selector: string, tag: string, prepend = false): HTMLElement {
+    let el = parent.querySelector(selector) as HTMLElement | null;
+    if (!el) {
+      el = document.createElement(tag);
+      if (selector.startsWith(".")) {
+        el.classList.add(selector.slice(1));
+      } else if (selector.startsWith("#")) {
+        el.id = selector.slice(1);
+      }
+      if (prepend) {
+        parent.prepend(el);
+      } else {
+        parent.appendChild(el);
+      }
     }
+    return el;
+  }
+
+  /** Renders the player label (h2). */
+  #renderPlayerLabel(playerIndex: number, player: Player, handDiv: HTMLElement): void {
+    const label = this.#buildPlayerLabel(playerIndex, player);
+    const h2 = this.#ensureEl(handDiv, "h2", "h2", true);
+    h2.textContent = label;
+  }
+
+  /** Renders the games won/played counter. */
+  #renderGamesCounter(playerIndex: number, handDiv: HTMLElement): void {
+    const el = this.#ensureEl(handDiv, ".games-counter", "p");
     const gamesWon = this.gameClient.getGamesWon(playerIndex) as number;
     const gamesPlayed = this.gameClient.getGamesPlayed(playerIndex) as number;
-    gamesCounterEl.textContent = `Won/Played: ${gamesWon}/${gamesPlayed}`;
+    el.textContent = `Won/Played: ${gamesWon}/${gamesPlayed}`;
+  }
 
-    // Clear the cards container before rendering new cards
-    let cardsContainer = handDiv.querySelector(".cards-container") as HTMLElement | null;
-    if (cardsContainer) {
-      cardsContainer.innerHTML = "";
-    } else {
-      cardsContainer = document.createElement("div");
-      cardsContainer.classList.add("cards-container");
-      handDiv.appendChild(cardsContainer);
-    }
+  /** Renders the cards container and individual cards. */
+  #renderCards(playerIndex: number, handDiv: HTMLElement): void {
+    const cardsContainer = this.#ensureEl(handDiv, ".cards-container", "div");
+    cardsContainer.innerHTML = "";
 
     const preRender = (cardSpan: HTMLElement, card: Card): void => {
       const currentPlayer = this.gameClient.getPlayers(playerIndex) as Player;
@@ -436,32 +461,29 @@ export class UI {
     };
     const playerHand = this.gameClient.getPlayerHands(playerIndex) as Card[];
     this.renderCardsContainer(playerHand, cardsContainer, preRender);
+  }
 
-    // Render passed badge for passed players
+  /** Conditionally adds or removes the "Passed" badge. */
+  #renderPassedBadge(playerIndex: number, handDiv: HTMLElement): void {
     const playerPassed = this.gameClient.game?.gameState?.playerPassed?.[playerIndex];
-    if (this.gameClient.isGameStarted() && !this.gameClient.isGameOver() && playerPassed) {
-      let passedBadge = handDiv.querySelector(".passed-badge") as HTMLElement | null;
-      if (!passedBadge) {
-        passedBadge = document.createElement("span");
-        passedBadge.classList.add("passed-badge");
-        passedBadge.textContent = "Passed";
-        handDiv.appendChild(passedBadge);
-      }
-    } else {
-      // Remove passed badge if player hasn't passed
-      const passedBadge = handDiv.querySelector(".passed-badge");
-      if (passedBadge) {
-        passedBadge.remove();
-      }
-    }
+    const shouldShow = this.gameClient.isGameStarted() && !this.gameClient.isGameOver() && playerPassed;
+    const existing = handDiv.querySelector(".passed-badge") as HTMLElement | null;
 
-    let cardCountEl = handDiv.querySelector(".card-count") as HTMLElement | null;
-    if (!cardCountEl) {
-      cardCountEl = document.createElement("p");
-      cardCountEl.classList.add("card-count");
-      handDiv.appendChild(cardCountEl);
+    if (shouldShow && !existing) {
+      const badge = document.createElement("span");
+      badge.classList.add("passed-badge");
+      badge.textContent = "Passed";
+      handDiv.appendChild(badge);
+    } else if (!shouldShow && existing) {
+      existing.remove();
     }
-    cardCountEl.textContent = `Cards: ${playerHand.length}/13`;
+  }
+
+  /** Renders the card count ("Cards: X/13"). */
+  #renderCardCount(playerIndex: number, handDiv: HTMLElement): void {
+    const el = this.#ensureEl(handDiv, ".card-count", "p");
+    const playerHand = this.gameClient.getPlayerHands(playerIndex) as Card[];
+    el.textContent = `Cards: ${playerHand.length}/13`;
   }
 
   /**
@@ -473,13 +495,8 @@ export class UI {
     playersHands.innerHTML = ""; // Clear the entire container once
     const allHands = this.gameClient.getPlayerHands() as Card[][];
     allHands.forEach((hand, i) => {
-      let playerHandDiv = document.getElementById(`player-hand-${i}`) as HTMLElement | null;
-      if (!playerHandDiv) {
-        playerHandDiv = document.createElement("div");
-        playerHandDiv.id = `player-hand-${i}`;
-        playerHandDiv.classList.add("player-hand");
-        playersHands.appendChild(playerHandDiv);
-      }
+      const playerHandDiv = this.#ensureEl(playersHands, `#player-hand-${i}`, "div");
+      playerHandDiv.classList.add("player-hand");
 
       const player = this.gameClient.getPlayers(i) as Player;
       playerHandDiv.classList.add(player.type);
