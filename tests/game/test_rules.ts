@@ -218,6 +218,18 @@ describe("Rules", () => {
       expect(isValid).to.be.true;
     });
 
+    it("should allow a four-of-a-kind to be played as a normal combo on first turn", () => {
+      const bomb = [new Card("3", "♠"), new Card("3", "♦"), new Card("3", "♣"), new Card("3", "♥")];
+      const isValid = rules.isValidPlay(bomb, [], bomb, 0, [bomb]);
+      expect(isValid).to.be.true;
+    });
+
+    it("should allow a four-of-a-kind to be played as a normal combo on non-first turn", () => {
+      const bomb = [new Card("4", "♠"), new Card("4", "♦"), new Card("4", "♣"), new Card("4", "♥")];
+      const isValid = rules.isValidPlay(bomb, [], bomb, 1, [bomb]);
+      expect(isValid).to.be.true;
+    });
+
     describe("Bomb Logic", () => {
       it("should allow a four-of-a-kind to beat a single 2", () => {
         const bomb = [new Card("4", "♠"), new Card("4", "♦"), new Card("4", "♣"), new Card("4", "♥")];

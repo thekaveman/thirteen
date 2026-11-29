@@ -161,6 +161,80 @@ export class Rules {
   }
 
   /**
+   * Checks if a card combination is a bomb (four-of-a-kind or consecutive pairs).
+   */
+  #isBomb(combinationType: string, cards: readonly Card[]): boolean {
+    return combinationType === COMBINATION_TYPES.FOUR_OF_A_KIND || this.isConsecutivePairs(cards);
+  }
+
+  /**
+   * Validates a bomb play against the current play pile.
+   * Checks: bomb beats single 2, bomb vs bomb (same type, higher value), or rejects.
+   */
+  #validateBombPlay(
+    selectedCards: readonly Card[],
+    selectedCombinationType: string,
+    playPile: readonly Card[],
+    playPileCombinationType: string,
+  ): boolean {
+    // Bomb beating a single 2
+    const topCard = playPile[playPile.length - 1];
+    if (topCard.rank === "2" && playPile.length === 1) {
+      return this.isBombForSingleTwo(selectedCards);
+    }
+    // Bomb vs bomb: same type, higher value
+    const pileIsBomb = playPileCombinationType === COMBINATION_TYPES.FOUR_OF_A_KIND || this.isConsecutivePairs(playPile);
+    if (pileIsBomb) {
+      const selectedBombType = selectedCombinationType === COMBINATION_TYPES.FOUR_OF_A_KIND ? "four_of_a_kind" : "consecutive_pairs";
+      const pileBombType = playPileCombinationType === COMBINATION_TYPES.FOUR_OF_A_KIND
+        ? "four_of_a_kind"
+        : this.isConsecutivePairs(playPile) ? "consecutive_pairs" : null;
+
+      if (selectedBombType === pileBombType) {
+        return selectedCards.reduce((max, card) => (card.value > max.value ? card : max)).value >
+               playPile.reduce((max, card) => (card.value > max.value ? card : max)).value;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  /**
+   * Validates an opening play (first play of a round).
+   * First player must hold the lowest card; subsequent players may play freely.
+   */
+  #validateOpeningPlay(
+    selectedCards: readonly Card[],
+    currentTurn: number,
+    allPlayerHands: readonly Card[][],
+  ): boolean {
+    if (currentTurn === 0) {
+      const lowestCard = CardClass.findLowest(allPlayerHands);
+      return selectedCards.some((card) => card.value === lowestCard!.value);
+    }
+    return true;
+  }
+
+  /**
+   * Validates a standard play (matching pile type, length, and value).
+   */
+  #validateStandardPlay(
+    selectedCards: readonly Card[],
+    selectedCombinationType: string,
+    playPile: readonly Card[],
+    playPileCombinationType: string,
+    playPileHighest: Card,
+  ): boolean {
+    if (selectedCombinationType !== playPileCombinationType) {
+      return false;
+    }
+    if (selectedCards.length !== playPile.length) {
+      return false;
+    }
+    return selectedCards.reduce((max, card) => (card.value > max.value ? card : max)).value > playPileHighest.value;
+  }
+
+  /**
    * Checks if a play is valid according to the game rules.
    * @param selectedCards The cards the player has selected.
    * @param playPile The cards currently in the play pile.
@@ -174,81 +248,41 @@ export class Rules {
     playPile: readonly Card[],
     playerHand: readonly Card[],
     currentTurn: number,
-    allPlayerHands: readonly Card[][],
+    allPlayerHands: readonly Card[][]
   ): boolean {
-    // Check if all selected cards are in the current player's hand
-    for (const selectedCard of selectedCards) {
-      if (!playerHand.some((card) => card.rank === selectedCard.rank && card.suit === selectedCard.suit)) {
+    // All selected cards must be in the player's hand
+    for (const card of selectedCards) {
+      if (!playerHand.some((c) => c.rank === card.rank && c.suit === card.suit)) {
         return false;
       }
     }
 
-    const playPileCombinationType = this.getCombinationType(playPile);
-
-    // Determine if the selection is a bomb (four-of-a-kind or three consecutive pairs)
     const selectedCombinationType = this.getCombinationType(selectedCards);
-    const isSelectedBomb =
-      selectedCombinationType === COMBINATION_TYPES.FOUR_OF_A_KIND ||
-      this.isConsecutivePairs(selectedCards);
+    const playPileCombinationType = this.getCombinationType(playPile);
+    const playPileHighest = playPile.length > 0 ? playPile.reduce((max, card) => (card.value > max.value ? card : max)) : null;
+    const isSelectedBomb = this.#isBomb(selectedCombinationType, selectedCards);
 
-    // Bomb logic: Bombs can only be played on a single 2 or a previous bomb of the same type
-    if (isSelectedBomb) {
-      if (playPile.length === 0) return false;
-
-      const topCard = playPile[playPile.length - 1];
-
-      // Check if play pile is a single 2
-      if (topCard.rank === "2" && playPile.length === 1) {
-        return this.isBombForSingleTwo(selectedCards);
-      }
-
-      // Check if play pile is a bomb of the same type
-      const playPileIsBomb =
-        playPileCombinationType === COMBINATION_TYPES.FOUR_OF_A_KIND ||
-        this.isConsecutivePairs(playPile);
-
-      if (playPileIsBomb) {
-        const selectedBombType = selectedCombinationType === COMBINATION_TYPES.FOUR_OF_A_KIND ? "four_of_a_kind" : "consecutive_pairs";
-        const playPileBombType = playPileCombinationType === COMBINATION_TYPES.FOUR_OF_A_KIND ? "four_of_a_kind" : (this.isConsecutivePairs(playPile) ? "consecutive_pairs" : null);
-
-        if (selectedBombType === playPileBombType) {
-          // Same bomb type: must be higher value
-          const highestSelectedCard = selectedCards.reduce((max, card) => (card.value > max.value ? card : max));
-          const highestPlayPileCard = playPile.reduce((max, card) => (card.value > max.value ? card : max));
-          return highestSelectedCard.value > highestPlayPileCard.value;
-        }
-
-        return false; // Different bomb type
-      }
-
-      return false; // Cannot bomb on non-2, non-bomb plays
+    // Reject bombs on empty pile (consecutive pairs can never be a normal combo)
+    if (isSelectedBomb && playPile.length === 0 && selectedCombinationType !== COMBINATION_TYPES.FOUR_OF_A_KIND) {
+      return false;
     }
 
-    // Reject invalid combinations (e.g., four consecutive pairs is not a valid combo)
+    // Bomb validation
+    if (isSelectedBomb && playPile.length > 0) {
+      return this.#validateBombPlay(selectedCards, selectedCombinationType, playPile, playPileCombinationType);
+    }
+
+    // Reject invalid combinations
     if (selectedCombinationType === COMBINATION_TYPES.INVALID) {
       return false;
     }
 
-    // Standard play validation
+    // Opening play
     if (playPile.length === 0) {
-      if (currentTurn === 0) {
-        const lowestCard = CardClass.findLowest(allPlayerHands);
-        return selectedCards.some((card) => card.value === lowestCard!.value);
-      }
-      return true;
+      return this.#validateOpeningPlay(selectedCards, currentTurn, allPlayerHands);
     }
 
-    if (selectedCombinationType !== playPileCombinationType) {
-      return false;
-    }
-
-    if (selectedCards.length !== playPile.length) {
-      return false;
-    }
-
-    const highestSelectedCard = selectedCards.reduce((max, card) => (card.value > max.value ? card : max));
-    const highestPlayPileCard = playPile.reduce((max, card) => (card.value > max.value ? card : max));
-
-    return highestSelectedCard.value > highestPlayPileCard.value;
+    // Standard play
+    return this.#validateStandardPlay(selectedCards, selectedCombinationType, playPile, playPileCombinationType, playPileHighest!);
   }
 }
