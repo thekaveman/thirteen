@@ -26,6 +26,26 @@ export interface UIId {
   removeAIPlayerButton: string;
 }
 
+// Single source of truth for all UI element DOM IDs
+const UI_ELEMENT_IDS: Record<keyof UIId, string> = {
+  gameMessages: "game-messages",
+  playersHands: "players-hands",
+  playArea: "play-area",
+  gameContent: "game-content",
+  playButton: "play-button",
+  passButton: "pass-button",
+  resignButton: "resign-button",
+  newGameButton: "new-game-button",
+  startGameButton: "start-game-button",
+  cancelButton: "cancel-button",
+  resetButton: "reset-button",
+  aiSelection: "ai-selection",
+  aiDropdown: "ai-dropdown",
+  aiDescription: "ai-description",
+  addAIPlayerButton: "add-ai-player-button",
+  removeAIPlayerButton: "remove-ai-player-button",
+};
+
 type EventListener = (_data: unknown) => void;
 
 type PreRenderCallback = (_cardSpan: HTMLElement, _card: Card) => void;
@@ -37,23 +57,23 @@ export class UI {
   _listeners: Record<string, EventListener[]>;
   private readonly rules: Rules;
 
-  // DOM element references
-  gameMessages: HTMLElement | null;
-  playersHands: HTMLElement | null;
-  playArea: HTMLElement | null;
-  gameContent: HTMLElement | null;
-  playButton: HTMLElement | null;
-  passButton: HTMLElement | null;
-  resignButton: HTMLElement | null;
-  newGameButton: HTMLElement | null;
-  startGameButton: HTMLElement | null;
-  cancelButton: HTMLElement | null;
-  resetButton: HTMLElement | null;
-  aiSelection: HTMLElement | null;
-  aiDropdown: HTMLSelectElement | null;
-  aiDescription: HTMLElement | null;
-  addAIPlayerButton: HTMLElement | null;
-  removeAIPlayerButton: HTMLElement | null;
+  // DOM element references (assigned in init(), null before that)
+  gameMessages!: HTMLElement | null;
+  playersHands!: HTMLElement | null;
+  playArea!: HTMLElement | null;
+  gameContent!: HTMLElement | null;
+  playButton!: HTMLElement | null;
+  passButton!: HTMLElement | null;
+  resignButton!: HTMLElement | null;
+  newGameButton!: HTMLElement | null;
+  startGameButton!: HTMLElement | null;
+  cancelButton!: HTMLElement | null;
+  resetButton!: HTMLElement | null;
+  aiSelection!: HTMLElement | null;
+  aiDropdown!: HTMLSelectElement | null;
+  aiDescription!: HTMLElement | null;
+  addAIPlayerButton!: HTMLElement | null;
+  removeAIPlayerButton!: HTMLElement | null;
 
   /**
    * Initialize a new UI instance.
@@ -62,44 +82,14 @@ export class UI {
   constructor(gameClient: GameClient) {
     this.gameClient = gameClient;
     this.rules = new Rules();
-    this.id = {
-      gameMessages: "game-messages",
-      playersHands: "players-hands",
-      playArea: "play-area",
-      gameContent: "game-content",
-      playButton: "play-button",
-      passButton: "pass-button",
-      resignButton: "resign-button",
-      newGameButton: "new-game-button",
-      startGameButton: "start-game-button",
-      cancelButton: "cancel-button",
-      resetButton: "reset-button",
-      aiSelection: "ai-selection",
-      aiDropdown: "ai-dropdown",
-      aiDescription: "ai-description",
-      addAIPlayerButton: "add-ai-player-button",
-      removeAIPlayerButton: "remove-ai-player-button",
-    };
+    this.id = { ...UI_ELEMENT_IDS };
     this.messageTimeout = null;
     this._listeners = {};
 
-    // Initialize DOM-related properties to null
-    this.gameMessages = null;
-    this.playersHands = null;
-    this.playArea = null;
-    this.gameContent = null;
-    this.playButton = null;
-    this.passButton = null;
-    this.resignButton = null;
-    this.newGameButton = null;
-    this.startGameButton = null;
-    this.cancelButton = null;
-    this.resetButton = null;
-    this.aiSelection = null;
-    this.aiDropdown = null;
-    this.aiDescription = null;
-    this.addAIPlayerButton = null;
-    this.removeAIPlayerButton = null;
+    // Initialize DOM element references to null
+    for (const key of Object.keys(UI_ELEMENT_IDS) as Array<keyof UIId>) {
+      (this as unknown as Record<keyof UIId, null>)[key] = null;
+    }
   }
 
   on(eventName: string, listener: EventListener): void {
