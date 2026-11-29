@@ -479,12 +479,11 @@ export class UI {
    * Renders all player hands in the DOM.
    */
   renderPlayerHands(): void {
-    if (this.playersHands) {
+    if (!this.playersHands) return;
       const playersHands = this.playersHands;
       playersHands.innerHTML = ""; // Clear the entire container once
       const allHands = this.gameClient.getPlayerHands() as Card[][];
       allHands.forEach((hand, i) => {
-        if (typeof document !== "undefined") {
           let playerHandDiv = document.getElementById(`player-hand-${i}`) as HTMLElement | null;
           if (!playerHandDiv) {
             playerHandDiv = document.createElement("div");
@@ -534,10 +533,8 @@ export class UI {
           // Render AI persona dropdown for each AI player slot before game starts
           if (player.type === PLAYER_TYPES.AI && !this.gameClient.isGameStarted() && !this.gameClient.isGameOver()) {
             this.renderAIPlayerSlot(i, playerHandDiv);
-          }
         }
       });
-    }
   }
 
   /**
