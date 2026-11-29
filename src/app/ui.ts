@@ -46,6 +46,16 @@ const UI_ELEMENT_IDS: Record<keyof UIId, string> = {
   removeAIPlayerButton: "remove-ai-player-button",
 };
 
+// Emoji indicators for combination type display in the play area header
+const COMBINATION_EMOJI: Record<string, string> = {
+  [COMBINATION_TYPES.SINGLE]: "\uD83C\uDCCF",
+  [COMBINATION_TYPES.PAIR]: "\uD83C\uDCCF\u200D\uD83C\uDCCF",
+  [COMBINATION_TYPES.TRIPLE]: "\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF",
+  [COMBINATION_TYPES.STRAIGHT]: "\uD83E\uDE9C",
+  [COMBINATION_TYPES.FOUR_OF_A_KIND]: "\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF",
+  [COMBINATION_TYPES.CONSECUTIVE_PAIRS]: "\uD83D\uDCA3",
+};
+
 type EventListener = (_data: unknown) => void;
 
 type PreRenderCallback = (_cardSpan: HTMLElement, _card: Card) => void;
@@ -195,24 +205,13 @@ export class UI {
    * @returns The character indicator.
    */
   getCombinationTypeIndicator(combinationType: string, playPile?: Card[]): string {
-    switch (combinationType) {
-      case COMBINATION_TYPES.SINGLE:
-        return "\uD83C\uDCCF";
-      case COMBINATION_TYPES.PAIR:
-        return "\uD83C\uDCCF\u200D\uD83C\uDCCF";
-      case COMBINATION_TYPES.TRIPLE:
-        return "\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF";
-      case COMBINATION_TYPES.STRAIGHT:
-        return "\uD83E\uDE9C";
-      case COMBINATION_TYPES.FOUR_OF_A_KIND:
-        return this.rules.isBomb(combinationType, playPile)
-          ? "\uD83D\uDCA3"
-          : "\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF";
-      case COMBINATION_TYPES.CONSECUTIVE_PAIRS:
-        return "\uD83D\uDCA3";
-      default:
-        return "\uD83D\uDFE2";
+    // Four-of-a-kind needs bomb context (bomb vs normal)
+    if (combinationType === COMBINATION_TYPES.FOUR_OF_A_KIND) {
+      return this.rules.isBomb(combinationType, playPile)
+        ? "\uD83D\uDCA3"
+        : COMBINATION_EMOJI[COMBINATION_TYPES.FOUR_OF_A_KIND];
     }
+    return COMBINATION_EMOJI[combinationType] ?? "\uD83D\uDFE2";
   }
 
   /**
