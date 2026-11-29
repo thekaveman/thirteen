@@ -119,42 +119,42 @@ export class UI {
    * Binds DOM element references from the page.
    */
   #bindDOMElements(): void {
-      this.gameMessages = document.getElementById(this.id.gameMessages);
-      this.playersHands = document.getElementById(this.id.playersHands);
-      this.playArea = document.getElementById(this.id.playArea);
-      this.gameContent = document.getElementById(this.id.gameContent);
-      this.playButton = document.getElementById(this.id.playButton);
-      this.passButton = document.getElementById(this.id.passButton);
-      this.resignButton = document.getElementById(this.id.resignButton);
-      this.newGameButton = document.getElementById(this.id.newGameButton);
-      this.startGameButton = document.getElementById(this.id.startGameButton);
-      this.cancelButton = document.getElementById(this.id.cancelButton);
-      this.resetButton = document.getElementById(this.id.resetButton);
-      this.aiSelection = document.createElement("div");
-      this.aiSelection.id = this.id.aiSelection;
-      this.aiDropdown = document.createElement("select");
-      this.aiDropdown.id = this.id.aiDropdown;
-      this.aiDescription = document.createElement("p");
-      this.aiDescription.id = this.id.aiDescription;
-      this.addAIPlayerButton = document.getElementById(this.id.addAIPlayerButton);
-      this.removeAIPlayerButton = document.getElementById(this.id.removeAIPlayerButton);
+    this.gameMessages = document.getElementById(this.id.gameMessages);
+    this.playersHands = document.getElementById(this.id.playersHands);
+    this.playArea = document.getElementById(this.id.playArea);
+    this.gameContent = document.getElementById(this.id.gameContent);
+    this.playButton = document.getElementById(this.id.playButton);
+    this.passButton = document.getElementById(this.id.passButton);
+    this.resignButton = document.getElementById(this.id.resignButton);
+    this.newGameButton = document.getElementById(this.id.newGameButton);
+    this.startGameButton = document.getElementById(this.id.startGameButton);
+    this.cancelButton = document.getElementById(this.id.cancelButton);
+    this.resetButton = document.getElementById(this.id.resetButton);
+    this.aiSelection = document.createElement("div");
+    this.aiSelection.id = this.id.aiSelection;
+    this.aiDropdown = document.createElement("select");
+    this.aiDropdown.id = this.id.aiDropdown;
+    this.aiDescription = document.createElement("p");
+    this.aiDescription.id = this.id.aiDescription;
+    this.addAIPlayerButton = document.getElementById(this.id.addAIPlayerButton);
+    this.removeAIPlayerButton = document.getElementById(this.id.removeAIPlayerButton);
   }
 
   /**
    * Attaches event listeners that emit UI events.
    */
   #bindEventListeners(): void {
-      if (this.playButton) this.playButton.addEventListener("click", () => this.emit("playClicked", undefined));
-      if (this.passButton) this.passButton.addEventListener("click", () => this.emit("passClicked", undefined));
-      if (this.resignButton) this.resignButton.addEventListener("click", () => this.emit("resignClicked", undefined));
-      if (this.newGameButton) this.newGameButton.addEventListener("click", () => this.emit("newGameClicked", undefined));
-      if (this.resetButton) this.resetButton.addEventListener("click", () => this.emit("resetClicked", undefined));
-      if (this.startGameButton) this.startGameButton.addEventListener("click", () => this.emit("startClicked", undefined));
-      if (this.cancelButton) this.cancelButton.addEventListener("click", () => this.emit("cancelClicked", undefined));
-      if (this.addAIPlayerButton)
-        this.addAIPlayerButton.addEventListener("click", () => this.emit("addAIPlayerClicked", undefined));
-      if (this.removeAIPlayerButton)
-        this.removeAIPlayerButton.addEventListener("click", () => this.emit("removeAIPlayerClicked", undefined));
+    if (this.playButton) this.playButton.addEventListener("click", () => this.emit("playClicked", undefined));
+    if (this.passButton) this.passButton.addEventListener("click", () => this.emit("passClicked", undefined));
+    if (this.resignButton) this.resignButton.addEventListener("click", () => this.emit("resignClicked", undefined));
+    if (this.newGameButton) this.newGameButton.addEventListener("click", () => this.emit("newGameClicked", undefined));
+    if (this.resetButton) this.resetButton.addEventListener("click", () => this.emit("resetClicked", undefined));
+    if (this.startGameButton) this.startGameButton.addEventListener("click", () => this.emit("startClicked", undefined));
+    if (this.cancelButton) this.cancelButton.addEventListener("click", () => this.emit("cancelClicked", undefined));
+    if (this.addAIPlayerButton)
+      this.addAIPlayerButton.addEventListener("click", () => this.emit("addAIPlayerClicked", undefined));
+    if (this.removeAIPlayerButton)
+      this.removeAIPlayerButton.addEventListener("click", () => this.emit("removeAIPlayerClicked", undefined));
   }
 
   /**
@@ -480,61 +480,61 @@ export class UI {
    */
   renderPlayerHands(): void {
     if (!this.playersHands) return;
-      const playersHands = this.playersHands;
-      playersHands.innerHTML = ""; // Clear the entire container once
-      const allHands = this.gameClient.getPlayerHands() as Card[][];
-      allHands.forEach((hand, i) => {
-          let playerHandDiv = document.getElementById(`player-hand-${i}`) as HTMLElement | null;
-          if (!playerHandDiv) {
-            playerHandDiv = document.createElement("div");
-            playerHandDiv.id = `player-hand-${i}`;
-            playerHandDiv.classList.add("player-hand");
-            playersHands.appendChild(playerHandDiv);
-          }
+    const playersHands = this.playersHands;
+    playersHands.innerHTML = ""; // Clear the entire container once
+    const allHands = this.gameClient.getPlayerHands() as Card[][];
+    allHands.forEach((hand, i) => {
+      let playerHandDiv = document.getElementById(`player-hand-${i}`) as HTMLElement | null;
+      if (!playerHandDiv) {
+        playerHandDiv = document.createElement("div");
+        playerHandDiv.id = `player-hand-${i}`;
+        playerHandDiv.classList.add("player-hand");
+        playersHands.appendChild(playerHandDiv);
+      }
 
-          const player = this.gameClient.getPlayers(i) as Player;
-          playerHandDiv.classList.add(player.type);
-          // Only highlight current player if they haven't passed
-          const playerPassed = this.gameClient.game?.gameState?.playerPassed?.[i];
-          const isCurrentPlayer = i === this.gameClient.getCurrentPlayerIndex();
-          if (isCurrentPlayer && this.gameClient.isGameStarted() && !playerPassed) {
-            playerHandDiv.classList.add("current");
-          } else {
-            playerHandDiv.classList.remove("current");
-          }
+      const player = this.gameClient.getPlayers(i) as Player;
+      playerHandDiv.classList.add(player.type);
+      // Only highlight current player if they haven't passed
+      const playerPassed = this.gameClient.game?.gameState?.playerPassed?.[i];
+      const isCurrentPlayer = i === this.gameClient.getCurrentPlayerIndex();
+      if (isCurrentPlayer && this.gameClient.isGameStarted() && !playerPassed) {
+        playerHandDiv.classList.add("current");
+      } else {
+        playerHandDiv.classList.remove("current");
+      }
 
-          // Game-over: highlight winner with green, or resigned player with yellow
-          if (this.gameClient.isGameOver()) {
-            const isResigned = this.gameClient.game?.gameState?.resigned;
-            if (isResigned) {
-              const resignedPlayer = this.gameClient.game?.gameState?.resignedPlayer;
-              if (i === resignedPlayer) {
-                playerHandDiv.classList.add("resigned");
-              } else {
-                playerHandDiv.classList.remove("resigned");
-              }
-              playerHandDiv.classList.remove("round-winner");
-            } else {
-              const lastToPlay = this.gameClient.game?.gameState?.lastPlayerToPlay;
-              if (i === lastToPlay) {
-                playerHandDiv.classList.add("round-winner");
-              } else {
-                playerHandDiv.classList.remove("round-winner");
-              }
-              playerHandDiv.classList.remove("resigned");
-            }
+      // Game-over: highlight winner with green, or resigned player with yellow
+      if (this.gameClient.isGameOver()) {
+        const isResigned = this.gameClient.game?.gameState?.resigned;
+        if (isResigned) {
+          const resignedPlayer = this.gameClient.game?.gameState?.resignedPlayer;
+          if (i === resignedPlayer) {
+            playerHandDiv.classList.add("resigned");
           } else {
-            playerHandDiv.classList.remove("round-winner");
             playerHandDiv.classList.remove("resigned");
           }
-
-          this.renderPlayerHand(i, playerHandDiv);
-
-          // Render AI persona dropdown for each AI player slot before game starts
-          if (player.type === PLAYER_TYPES.AI && !this.gameClient.isGameStarted() && !this.gameClient.isGameOver()) {
-            this.renderAIPlayerSlot(i, playerHandDiv);
+          playerHandDiv.classList.remove("round-winner");
+        } else {
+          const lastToPlay = this.gameClient.game?.gameState?.lastPlayerToPlay;
+          if (i === lastToPlay) {
+            playerHandDiv.classList.add("round-winner");
+          } else {
+            playerHandDiv.classList.remove("round-winner");
+          }
+          playerHandDiv.classList.remove("resigned");
         }
-      });
+      } else {
+        playerHandDiv.classList.remove("round-winner");
+        playerHandDiv.classList.remove("resigned");
+      }
+
+      this.renderPlayerHand(i, playerHandDiv);
+
+      // Render AI persona dropdown for each AI player slot before game starts
+      if (player.type === PLAYER_TYPES.AI && !this.gameClient.isGameStarted() && !this.gameClient.isGameOver()) {
+        this.renderAIPlayerSlot(i, playerHandDiv);
+      }
+    });
   }
 
   /**
@@ -610,19 +610,10 @@ export class UI {
         (this.passButton as HTMLButtonElement).disabled = resignConfirming || !isHumanPlayerTurn;
       }
       if (this.resignButton) {
-        if (resignConfirming) {
-          this.#setButtonDisplay(this.resignButton, "block");
-          (this.resignButton as HTMLButtonElement).disabled = false;
-          (this.resignButton as HTMLButtonElement).textContent = "Confirm?";
-        } else if (isHumanPlayerTurn) {
-          this.#setButtonDisplay(this.resignButton, "block");
-          (this.resignButton as HTMLButtonElement).disabled = false;
-          (this.resignButton as HTMLButtonElement).textContent = "Resign";
-        } else {
-          this.#setButtonDisplay(this.resignButton, "block");
-          (this.resignButton as HTMLButtonElement).disabled = true;
-          (this.resignButton as HTMLButtonElement).textContent = "Resign";
-        }
+        const btn = this.resignButton as HTMLButtonElement;
+        btn.style.display = "block";
+        btn.disabled = !resignConfirming && !isHumanPlayerTurn;
+        btn.textContent = resignConfirming ? "Confirm?" : "Resign";
       }
       if (this.cancelButton) {
         this.#setButtonDisplay(this.cancelButton, "block");
