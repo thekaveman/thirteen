@@ -26,24 +26,30 @@ export interface UIId {
   removeAIPlayerButton: string;
 }
 
-// Single source of truth for all UI element DOM IDs
-const UI_ELEMENT_IDS: Record<keyof UIId, string> = {
-  gameMessages: "game-messages",
-  playersHands: "players-hands",
-  playArea: "play-area",
-  gameContent: "game-content",
-  playButton: "play-button",
-  passButton: "pass-button",
-  resignButton: "resign-button",
-  newGameButton: "new-game-button",
-  startGameButton: "start-game-button",
-  cancelButton: "cancel-button",
-  resetButton: "reset-button",
-  aiSelection: "ai-selection",
-  aiDropdown: "ai-dropdown",
-  aiDescription: "ai-description",
-  addAIPlayerButton: "add-ai-player-button",
-  removeAIPlayerButton: "remove-ai-player-button",
+interface UIElementDef {
+  id: string;
+  event?: string;
+  tag?: string;
+}
+
+// Single source of truth for all UI elements: DOM ID + optional click event + element tag
+const UI_ELEMENTS: Record<keyof UIId, UIElementDef> = {
+  gameMessages: { id: "game-messages" },
+  playersHands: { id: "players-hands" },
+  playArea: { id: "play-area" },
+  gameContent: { id: "game-content" },
+  playButton: { id: "play-button", event: "playClicked" },
+  passButton: { id: "pass-button", event: "passClicked" },
+  resignButton: { id: "resign-button", event: "resignClicked" },
+  newGameButton: { id: "new-game-button", event: "newGameClicked" },
+  startGameButton: { id: "start-game-button", event: "startClicked" },
+  cancelButton: { id: "cancel-button", event: "cancelClicked" },
+  resetButton: { id: "reset-button", event: "resetClicked" },
+  aiSelection: { id: "ai-selection", tag: "div" },
+  aiDropdown: { id: "ai-dropdown", tag: "select" },
+  aiDescription: { id: "ai-description", tag: "p" },
+  addAIPlayerButton: { id: "add-ai-player-button", event: "addAIPlayerClicked" },
+  removeAIPlayerButton: { id: "remove-ai-player-button", event: "removeAIPlayerClicked" },
 };
 
 // Emoji indicators for combination type display in the play area header
@@ -92,12 +98,14 @@ export class UI {
   constructor(gameClient: GameClient) {
     this.gameClient = gameClient;
     this.rules = new Rules();
-    this.id = { ...UI_ELEMENT_IDS };
+    this.id = Object.fromEntries(
+      Object.entries(UI_ELEMENTS).map(([k, v]) => [k, v.id]),
+    ) as unknown as UIId;
     this.messageTimeout = null;
     this._listeners = {};
 
     // Initialize DOM element references to null
-    for (const key of Object.keys(UI_ELEMENT_IDS) as Array<keyof UIId>) {
+    for (const key of Object.keys(UI_ELEMENTS) as Array<keyof UIId>) {
       (this as unknown as Record<keyof UIId, null>)[key] = null;
     }
   }
@@ -119,42 +127,27 @@ export class UI {
    * Binds DOM element references from the page.
    */
   #bindDOMElements(): void {
-    this.gameMessages = document.getElementById(this.id.gameMessages);
-    this.playersHands = document.getElementById(this.id.playersHands);
-    this.playArea = document.getElementById(this.id.playArea);
-    this.gameContent = document.getElementById(this.id.gameContent);
-    this.playButton = document.getElementById(this.id.playButton);
-    this.passButton = document.getElementById(this.id.passButton);
-    this.resignButton = document.getElementById(this.id.resignButton);
-    this.newGameButton = document.getElementById(this.id.newGameButton);
-    this.startGameButton = document.getElementById(this.id.startGameButton);
-    this.cancelButton = document.getElementById(this.id.cancelButton);
-    this.resetButton = document.getElementById(this.id.resetButton);
-    this.aiSelection = document.createElement("div");
-    this.aiSelection.id = this.id.aiSelection;
-    this.aiDropdown = document.createElement("select");
-    this.aiDropdown.id = this.id.aiDropdown;
-    this.aiDescription = document.createElement("p");
-    this.aiDescription.id = this.id.aiDescription;
-    this.addAIPlayerButton = document.getElementById(this.id.addAIPlayerButton);
-    this.removeAIPlayerButton = document.getElementById(this.id.removeAIPlayerButton);
+    const self = this as unknown as Record<string, unknown>;
+    for (const [key, def] of Object.entries(UI_ELEMENTS)) {
+      if (def.tag) {
+        const el = document.createElement(def.tag);
+        el.id = def.id;
+        self[key] = el;
+      } else {
+        self[key] = document.getElementById(def.id);
+      }
+    }
   }
 
   /**
    * Attaches event listeners that emit UI events.
    */
   #bindEventListeners(): void {
-    if (this.playButton) this.playButton.addEventListener("click", () => this.emit("playClicked", undefined));
-    if (this.passButton) this.passButton.addEventListener("click", () => this.emit("passClicked", undefined));
-    if (this.resignButton) this.resignButton.addEventListener("click", () => this.emit("resignClicked", undefined));
-    if (this.newGameButton) this.newGameButton.addEventListener("click", () => this.emit("newGameClicked", undefined));
-    if (this.resetButton) this.resetButton.addEventListener("click", () => this.emit("resetClicked", undefined));
-    if (this.startGameButton) this.startGameButton.addEventListener("click", () => this.emit("startClicked", undefined));
-    if (this.cancelButton) this.cancelButton.addEventListener("click", () => this.emit("cancelClicked", undefined));
-    if (this.addAIPlayerButton)
-      this.addAIPlayerButton.addEventListener("click", () => this.emit("addAIPlayerClicked", undefined));
-    if (this.removeAIPlayerButton)
-      this.removeAIPlayerButton.addEventListener("click", () => this.emit("removeAIPlayerClicked", undefined));
+    for (const [prop, def] of Object.entries(UI_ELEMENTS)) {
+      if (!def.event) continue;
+      const btn = (this as unknown as Record<string, HTMLElement | null>)[prop];
+      if (btn) btn.addEventListener("click", () => this.emit(def.event!, undefined));
+    }
   }
 
   /**
