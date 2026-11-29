@@ -479,6 +479,32 @@ export class UI {
     el.textContent = `Cards: ${playerHand.length}/13`;
   }
 
+  /** Applies highlight classes (current, round-winner, resigned) to a player's hand div. */
+  #highlightPlayerClasses(handDiv: HTMLElement, playerIndex: number): void {
+    const playerPassed = this.gameClient.game?.gameState?.playerPassed?.[playerIndex];
+    const isCurrentPlayer = playerIndex === this.gameClient.getCurrentPlayerIndex();
+    handDiv.classList.toggle(
+      "current",
+      isCurrentPlayer && this.gameClient.isGameStarted() && !playerPassed,
+    );
+
+    if (this.gameClient.isGameOver()) {
+      const isResigned = this.gameClient.game?.gameState?.resigned;
+      if (isResigned) {
+        const resignedPlayer = this.gameClient.game?.gameState?.resignedPlayer;
+        handDiv.classList.toggle("resigned", playerIndex === resignedPlayer);
+        handDiv.classList.remove("round-winner");
+      } else {
+        const lastToPlay = this.gameClient.game?.gameState?.lastPlayerToPlay;
+        handDiv.classList.toggle("round-winner", playerIndex === lastToPlay);
+        handDiv.classList.remove("resigned");
+      }
+    } else {
+      handDiv.classList.remove("round-winner");
+      handDiv.classList.remove("resigned");
+    }
+  }
+
   /**
    * Renders all player hands in the DOM.
    */
@@ -493,39 +519,7 @@ export class UI {
 
       const player = this.gameClient.getPlayers(i) as Player;
       playerHandDiv.classList.add(player.type);
-      // Only highlight current player if they haven't passed
-      const playerPassed = this.gameClient.game?.gameState?.playerPassed?.[i];
-      const isCurrentPlayer = i === this.gameClient.getCurrentPlayerIndex();
-      if (isCurrentPlayer && this.gameClient.isGameStarted() && !playerPassed) {
-        playerHandDiv.classList.add("current");
-      } else {
-        playerHandDiv.classList.remove("current");
-      }
-
-      // Game-over: highlight winner with green, or resigned player with yellow
-      if (this.gameClient.isGameOver()) {
-        const isResigned = this.gameClient.game?.gameState?.resigned;
-        if (isResigned) {
-          const resignedPlayer = this.gameClient.game?.gameState?.resignedPlayer;
-          if (i === resignedPlayer) {
-            playerHandDiv.classList.add("resigned");
-          } else {
-            playerHandDiv.classList.remove("resigned");
-          }
-          playerHandDiv.classList.remove("round-winner");
-        } else {
-          const lastToPlay = this.gameClient.game?.gameState?.lastPlayerToPlay;
-          if (i === lastToPlay) {
-            playerHandDiv.classList.add("round-winner");
-          } else {
-            playerHandDiv.classList.remove("round-winner");
-          }
-          playerHandDiv.classList.remove("resigned");
-        }
-      } else {
-        playerHandDiv.classList.remove("round-winner");
-        playerHandDiv.classList.remove("resigned");
-      }
+      this.#highlightPlayerClasses(playerHandDiv, i);
 
       this.renderPlayerHand(i, playerHandDiv);
 
