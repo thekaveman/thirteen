@@ -101,42 +101,16 @@ git commit -F COMMIT_MSG.txt
 
 Verify the message looks right with `git log -1 --format=medium`.
 
-## Visual Regression Testing with Playwright
-
-When making UI/responsive changes, add visual regression tests:
-
-1. **Install Playwright** — `npm install --save-dev @playwright/test` then `npx playwright install chromium`
-2. **Create `playwright.config.js`** — configure webServer, viewport sizes, trace/video on failure
-3. **Write tests** in `tests/responsive/` — use `toHaveScreenshot()` for comparison
-4. **Capture baselines** — `npm run test:responsive:update` to generate initial screenshots
-5. **Commit baselines** — screenshots live next to the test file (`tests/responsive/responsive.test.js-snapshots/`)
-6. **Add npm scripts** — `test:responsive` (CI, compares) and `test:responsive:update` (local, generates)
-7. **Add to CI** — install browsers (`npx playwright install chromium`), build game, run tests
-
-### CI Notes
-
-- Use `npm run test:responsive` (not `npm test:responsive`)
-- Use `npx playwright install chromium` — do NOT use `--with-deps` on GitHub Actions runners
-- The `--with-deps` flag tries to install system packages and fails on CI
-- Set `maxDiffPixelRatio: 0.05` to handle font anti-aliasing differences in headless Chrome
-
-### Test Workflow
-
-| Command                          | Purpose                      | When       |
-| -------------------------------- | ---------------------------- | ---------- |
-| `npm run test:responsive`        | Compare against baselines    | CI + local |
-| `npm run test:responsive:update` | Generate/overwrite baselines | Local only |
-
 ## npm Scripts
 
 Always use `npm run <script>`, not `npm <script>`:
 
 ```bash
 # Wrong
-npm test:responsive
+npm test:coverage
 
 # Correct
-npm run test:responsive
+npm run test:coverage
 ```
 
 ## Running the Game
@@ -144,7 +118,7 @@ npm run test:responsive
 ```bash
 npm start        # Start dev server on port 8888
 npm test         # Run mocha test suite
-npm run test:responsive  # Run Playwright visual regression tests
+npm run test:coverage  # Run tests with coverage report
 ```
 
 ## Development Workflow
