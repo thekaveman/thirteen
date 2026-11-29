@@ -10,7 +10,7 @@ This document outlines the development plan for a web-based version of the card 
 
 ## Stack
 
-- **Language:** Vanilla JavaScript (ES6+)
+- **Language:** Vanilla TypeScript (ES6+)
 - **Markup:** HTML5
 - **Styling:** CSS3
 - **Libraries/Frameworks:** None for the game code. `mocha`, `chai`, and `sinon` are used for tests.
@@ -21,7 +21,7 @@ This document outlines the development plan for a web-based version of the card 
 
 The goal of the MVP is to create the simplest possible, fully playable version of the game.
 
-- **Players:** 2 human players on a single browser ("hot-seat" mode)
+- **Players:** 1 human player with 1-3 AI players
 - **Interface:** Purely text-based: cards are represented by characters (e.g., A♥, 10♠, 3♦); the game state is displayed via simple text updates in the DOM
 - **Gameplay:**
   - Deck is created, shuffled, and dealt
@@ -39,8 +39,8 @@ An ordered list of tasks: [Tasks](specs/tasks.md)
 ## Running the Game
 
 ```bash
-npm start        # Start dev server on port 8888
-npm test         # Run test suite
+npm run start        # Start dev server on port 8888
+npm run test         # Run test suite
 ```
 
 ## Working with OpenCode Agents
@@ -116,8 +116,8 @@ npm run test:coverage
 ## Running the Game
 
 ```bash
-npm start        # Start dev server on port 8888
-npm test         # Run mocha test suite
+npm run start          # Start dev server on port 8888
+npm run test           # Run mocha test suite
 npm run test:coverage  # Run tests with coverage report
 ```
 
