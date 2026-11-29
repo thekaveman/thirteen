@@ -1,7 +1,7 @@
 import type { GameClient } from "./game/client.js";
 import type { Card } from "./game/deck.js";
 import { AI_PERSONAS } from "./ai/personas.js";
-import { Card as CardClass, COMBINATION_TYPES } from "./game/index.js";
+import { COMBINATION_TYPES, Card as CardClass, Rules } from "./game/index.js";
 import { PLAYER_TYPES } from "./player/index.js";
 import type { Player } from "./player/base.js";
 import type { AIPlayer } from "./player/ai.js";
@@ -35,6 +35,7 @@ export class UI {
   id: UIId;
   messageTimeout: ReturnType<typeof setTimeout> | null;
   _listeners: Record<string, EventListener[]>;
+  private readonly rules: Rules;
 
   // DOM element references
   gameMessages: HTMLElement | null;
@@ -60,6 +61,7 @@ export class UI {
    */
   constructor(gameClient: GameClient) {
     this.gameClient = gameClient;
+    this.rules = new Rules();
     this.id = {
       gameMessages: "game-messages",
       playersHands: "players-hands",
@@ -146,7 +148,6 @@ export class UI {
       if (this.resetButton) this.resetButton.addEventListener("click", () => this.emit("resetClicked", undefined));
       if (this.startGameButton) this.startGameButton.addEventListener("click", () => this.emit("startClicked", undefined));
       if (this.cancelButton) this.cancelButton.addEventListener("click", () => this.emit("cancelClicked", undefined));
-      if (this.resetButton) this.resetButton.addEventListener("click", () => this.emit("resetClicked", undefined));
       if (this.addAIPlayerButton)
         this.addAIPlayerButton.addEventListener("click", () => this.emit("addAIPlayerClicked", undefined));
       if (this.removeAIPlayerButton)
@@ -186,28 +187,6 @@ export class UI {
   }
 
   /**
-   * Returns true if the given combination type is being played as a bomb
-   * (i.e., the play pile contains a single 2, or a bomb of the same type).
-   * @param combinationType The combination type.
-   * @param playPile Optional play pile to determine context.
-   * @returns True if played as a bomb.
-   */
-  getIsBomb(combinationType: string, playPile?: Card[]): boolean {
-    // Consecutive pairs is always a bomb
-    if (combinationType === COMBINATION_TYPES.CONSECUTIVE_PAIRS) {
-      return true;
-    }
-    // Four-of-a-kind is a bomb only when played against a single 2
-    if (combinationType === COMBINATION_TYPES.FOUR_OF_A_KIND) {
-      if (playPile && playPile.length === 1 && playPile[0].rank === "2") {
-        return true;
-      }
-      return false;
-    }
-    return false;
-  }
-
-  /**
    * Returns a character-based indicator for the given combination type.
    * @param combinationType The combination type (e.g., COMBINATION_TYPES.SINGLE).
    * @param playPile Optional play pile to determine bomb context.
@@ -224,11 +203,13 @@ export class UI {
       case COMBINATION_TYPES.STRAIGHT:
         return "\uD83E\uDE9C";
       case COMBINATION_TYPES.FOUR_OF_A_KIND:
-        return this.getIsBomb(combinationType, playPile) ? "\uD83D\uDCA3" : "\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF";
+        return this.rules.isBomb(combinationType, playPile)
+          ? "\uD83D\uDCA3"
+          : "\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF\u200D\uD83C\uDCCF";
       case COMBINATION_TYPES.CONSECUTIVE_PAIRS:
-        return "\uD83D\uDCA3"; // Bomb indicator for Consecutive Pairs
+        return "\uD83D\uDCA3";
       default:
-        return "\uD83D\uDFE2"; // Default for an open play pile
+        return "\uD83D\uDFE2";
     }
   }
 

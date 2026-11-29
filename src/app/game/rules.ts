@@ -56,6 +56,26 @@ export class Rules {
   }
 
   /**
+   * Checks if a play qualifies as a bomb based on combination type and play pile context.
+   * Consecutive pairs are always a bomb. Four-of-a-kind is a bomb when played against a single 2.
+   * @param combinationType The type of combination being played.
+   * @param playPile Optional play pile to determine bomb context (e.g., a single 2).
+   * @returns True if the play is a bomb.
+   */
+  isBomb(combinationType: string, playPile?: readonly Card[]): boolean {
+    if (combinationType === COMBINATION_TYPES.CONSECUTIVE_PAIRS) {
+      return true;
+    }
+    if (combinationType === COMBINATION_TYPES.FOUR_OF_A_KIND) {
+      if (playPile && playPile.length === 1 && playPile[0].rank === "2") {
+        return true;
+      }
+      return false;
+    }
+    return false;
+  }
+
+  /**
    * Checks if a combination is consecutive pairs.
    * @param cards The cards to check.
    * @returns True if the combination is consecutive pairs.

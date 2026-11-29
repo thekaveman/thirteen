@@ -136,6 +136,29 @@ describe("Rules", () => {
       expect(rules.isBombForSingleTwo(threeConsecutivePairs)).to.be.true;
       expect(rules.isBombForSingleTwo(invalidBomb)).to.be.false;
     });
+
+    it("isBomb() should return true for consecutive pairs", () => {
+      expect(rules.isBomb(COMBINATION_TYPES.CONSECUTIVE_PAIRS)).to.be.true;
+      expect(rules.isBomb(COMBINATION_TYPES.CONSECUTIVE_PAIRS, [new Card("2", "♠")])).to.be.true;
+    });
+
+    it("isBomb() should return false for single combination type", () => {
+      expect(rules.isBomb(COMBINATION_TYPES.SINGLE)).to.be.false;
+      expect(rules.isBomb(COMBINATION_TYPES.PAIR)).to.be.false;
+      expect(rules.isBomb(COMBINATION_TYPES.TRIPLE)).to.be.false;
+      expect(rules.isBomb(COMBINATION_TYPES.STRAIGHT)).to.be.false;
+    });
+
+    it("isBomb() should return false for four_of_a_kind without bomb context", () => {
+      expect(rules.isBomb(COMBINATION_TYPES.FOUR_OF_A_KIND)).to.be.false;
+      expect(rules.isBomb(COMBINATION_TYPES.FOUR_OF_A_KIND, [])).to.be.false;
+      expect(rules.isBomb(COMBINATION_TYPES.FOUR_OF_A_KIND, [new Card("5", "♠")])).to.be.false;
+    });
+
+    it("isBomb() should return true for four_of_a_kind played against a single 2", () => {
+      expect(rules.isBomb(COMBINATION_TYPES.FOUR_OF_A_KIND, [new Card("2", "♠")])).to.be.true;
+      expect(rules.isBomb(COMBINATION_TYPES.FOUR_OF_A_KIND, [new Card("2", "♥")])).to.be.true;
+    });
   });
 
   describe("Play Validation", () => {
