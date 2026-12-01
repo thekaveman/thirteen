@@ -65,6 +65,17 @@ function errorResponse(message: string, status: number): Response {
 }
 
 /**
+ * Generate an ETag string from a value (hex hash of the string).
+ */
+async function generateETag(value: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(value);
+  const hash = await crypto.subtle.digest("SHA-256", data);
+  const hex = Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
+  return `W/"${hex.slice(0, 16)}"`; // Weak ETag, first 16 hex chars
+}
+
+/**
  * Initialize D1 database tables using the bundled schema SQL.
  * Wrapped in try/catch so repeated calls are safe (tables may already exist).
  */
@@ -152,8 +163,9 @@ export async function handleCreateGame(db: D1Database, request: Request): Promis
 
 /**
  * GET /api/games/:id — Get a game by ID.
+ * Supports ETag caching via If-None-Match header (returns 304 when unchanged).
  */
-export async function handleGetGame(db: D1Database, gameId: string): Promise<Response> {
+export async function handleGetGame(db: D1Database, gameId: string, request: Request): Promise<Response> {
   if (!isValidGameId(gameId)) {
     return errorResponse("Invalid game ID format", 400);
   }
@@ -167,11 +179,25 @@ export async function handleGetGame(db: D1Database, gameId: string): Promise<Res
     return errorResponse("Game not found", 404);
   }
 
-  return jsonResponse({
+  const etag = await generateETag(row.state);
+  const ifNoneMatch = request.headers.get("If-None-Match");
+
+  if (ifNoneMatch === etag) {
+    return new Response(null, {
+      status: 304,
+      headers: { ETag: etag },
+    });
+  }
+
+  const res = jsonResponse({
     id: row.id,
     state: JSON.parse(row.state),
     updatedAt: row.updated_at,
   });
+
+  // Attach ETag to successful responses
+  res.headers.set("ETag", etag);
+  return res;
 }
 
 /**
@@ -224,7 +250,7 @@ export async function routeRequest(db: D1Database, request: Request): Promise<Re
   const gameId = match[1];
 
   if (request.method === "GET") {
-    return handleGetGame(db, gameId);
+    return handleGetGame(db, gameId, request);
   }
 
   if (request.method === "PATCH") {
