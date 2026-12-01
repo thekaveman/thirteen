@@ -16,10 +16,10 @@ let db: Awaited<ReturnType<Miniflare["getD1Database"]>>;
 let tmpDir: string;
 
 // Lazy worker import to avoid top-level await (Mocha can't handle that)
-let _worker: typeof import("../src/worker/index.js");
+let _worker: typeof import("../../src/worker/index.js");
 async function loadWorker() {
   if (!_worker) {
-    const workerPath = `${__dirname}/../src/worker/index.js`;
+    const workerPath = `${__dirname}/../../src/worker/index.js`;
     _worker = await import(workerPath);
   }
   return _worker;
@@ -27,10 +27,10 @@ async function loadWorker() {
 
 // Schema is already flattened (single-line) by generate-schema.js.
 // Using the generated module avoids readFileSync + inline flattenSql.
-let _schema: typeof import("../src/worker/schema.js");
+let _schema: typeof import("../../src/worker/schema.js");
 async function loadSchema() {
   if (!_schema) {
-    _schema = await import("../src/worker/schema.js");
+    _schema = await import("../../src/worker/schema.js");
   }
   return _schema;
 }
@@ -182,7 +182,7 @@ describe("Server Integration Tests", () => {
 
     it("should return a game by ID", async () => {
       const w = await loadWorker();
-      const response = await w.handleGetGame(db, testGameId);
+      const response = await w.handleGetGame(db, testGameId, new Request("http://localhost/api/games/" + testGameId));
       expect(response.status).to.equal(200);
       const data = (await response.json()) as {
         id: string;
@@ -196,14 +196,65 @@ describe("Server Integration Tests", () => {
 
     it("should return 404 for non-existent game", async () => {
       const w = await loadWorker();
-      const response = await w.handleGetGame(db, "XXXXX");
+      const response = await w.handleGetGame(db, "XXXXX", new Request("http://localhost/api/games/XXXXX"));
       expect(response.status).to.equal(404);
     });
 
     it("should return 400 for invalid game ID format", async () => {
       const w = await loadWorker();
-      const response = await w.handleGetGame(db, "abc");
+      const response = await w.handleGetGame(db, "abc", new Request("http://localhost/api/games/abc"));
       expect(response.status).to.equal(400);
+    });
+
+    it("should return an ETag header on 200 response", async () => {
+      const w = await loadWorker();
+      const response = await w.handleGetGame(db, testGameId, new Request("http://localhost/api/games/" + testGameId));
+      expect(response.status).to.equal(200);
+      const etag = response.headers.get("ETag");
+      expect(etag).to.be.a("string");
+      expect(etag).to.match(/^W\/"([^"]+)"$/);
+    });
+
+    it("should return 304 when If-None-Match matches the ETag", async () => {
+      const w = await loadWorker();
+      // First request to get the ETag
+      const firstResponse = await w.handleGetGame(db, testGameId, new Request("http://localhost/api/games/" + testGameId));
+      const etag = firstResponse.headers.get("ETag");
+      expect(etag).to.be.a("string");
+
+      // Second request with If-None-Match
+      const secondResponse = await w.handleGetGame(
+        db,
+        testGameId,
+        new Request("http://localhost/api/games/" + testGameId, {
+          headers: { "If-None-Match": etag! },
+        })
+      );
+      expect(secondResponse.status).to.equal(304);
+    });
+
+    it("should return 200 when If-None-Match does not match", async () => {
+      const w = await loadWorker();
+      const response = await w.handleGetGame(
+        db,
+        testGameId,
+        new Request("http://localhost/api/games/" + testGameId, {
+          headers: { "If-None-Match": '"non-matching-tag"' },
+        })
+      );
+      expect(response.status).to.equal(200);
+    });
+
+    it("should handle empty If-None-Match header", async () => {
+      const w = await loadWorker();
+      const response = await w.handleGetGame(
+        db,
+        testGameId,
+        new Request("http://localhost/api/games/" + testGameId, {
+          headers: { "If-None-Match": "" },
+        })
+      );
+      expect(response.status).to.equal(200);
     });
   });
 
@@ -365,7 +416,7 @@ describe("Server Integration Tests", () => {
       const created = (await createResponse.json()) as { id: string; state: Record<string, unknown> };
 
       // Read
-      const getResponse = await w.handleGetGame(db, created.id);
+      const getResponse = await w.handleGetGame(db, created.id, new Request("http://localhost/api/games/" + created.id));
       expect(getResponse.status).to.equal(200);
       const game = (await getResponse.json()) as { id: string; state: Record<string, unknown> };
       expect(game.id).to.equal(created.id);
