@@ -1,8 +1,7 @@
 import type { D1Database, ExportedHandler } from "@cloudflare/workers-types";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import type { GameState } from "../app/game/state.js";
 import { StateManager } from "../app/game/state.js";
+import schemaSql from "./schema.js";
 
 const ALPHANUMERIC = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 const GAME_ID_LENGTH = 5;
@@ -66,27 +65,12 @@ function errorResponse(message: string, status: number): Response {
 }
 
 /**
- * Flatten SQL to a single line.
- * Miniflare's D1 exec() requires single-line SQL; real D1 handles multi-line.
- * We normalize here so the source file stays human-readable.
- *
- * Also exported for use in integration tests.
- */
-export function flattenSql(sql: string): string {
-  // Strip line comments (-- ... to end of line)
-  const noComments = sql.replace(/--[^\n]*/g, "");
-  // Collapse all whitespace (including newlines) into single spaces
-  return noComments.replace(/\s+/g, " ").trim();
-}
-
-/**
- * Initialize D1 database tables using the schema SQL file.
+ * Initialize D1 database tables using the bundled schema SQL.
  * Wrapped in try/catch so repeated calls are safe (tables may already exist).
  */
 export async function initDatabase(db: D1Database): Promise<void> {
-  const schemaSql = readFileSync(join(__dirname, "schema.sql"), "utf-8");
   try {
-    await db.exec(flattenSql(schemaSql));
+    await db.exec(schemaSql);
   } catch {
     // Tables may already exist — safe to ignore
   }

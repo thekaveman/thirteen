@@ -2,7 +2,7 @@ import { beforeEach, describe, it } from "mocha";
 import { expect } from "chai";
 import { fileURLToPath } from "node:url";
 import { dirname, join } from "node:path";
-import { mkdtempSync, rmSync, readFileSync } from "node:fs";
+import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { Miniflare } from "miniflare";
 
@@ -25,6 +25,16 @@ async function loadWorker() {
   return _worker;
 }
 
+// Schema is already flattened (single-line) by generate-schema.js.
+// Using the generated module avoids readFileSync + inline flattenSql.
+let _schema: typeof import("../src/worker/schema.js");
+async function loadSchema() {
+  if (!_schema) {
+    _schema = await import("../src/worker/schema.js");
+  }
+  return _schema;
+}
+
 // One-time setup before all tests
 before(async () => {
   tmpDir = mkdtempSync(join(tmpdir(), "thirteen-test-"));
@@ -39,9 +49,8 @@ before(async () => {
 
   db = await mf.getD1Database("DB");
 
-  const w = await loadWorker();
-  const schemaSql = readFileSync(join(__dirname, "../src/worker/schema.sql"), "utf-8");
-  await db.exec(w.flattenSql(schemaSql));
+  const schema = await loadSchema();
+  await db.exec(schema.default);
 });
 
 // One-time teardown after all tests
