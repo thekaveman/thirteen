@@ -1,0 +1,11 @@
+name = "thirteen-api"
+main = "src/worker/index.ts"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+
+[[d1_databases]]
+binding = "DATABASE"
+database_name = "thirteen"
+database_id = "local-d1-db"

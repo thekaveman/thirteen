@@ -7,7 +7,9 @@
     "test": "tests"
   },
   "scripts": {
-    "build": "rm -f dist/style_*.css; node bin/generate-version.js && tsc && cp src/*.html src/*.css src/logo.png favicon.ico dist/ && node bin/hash-css.js && node bin/cache-bust.js",
+    "build": "rm -f dist/style_*.css; node bin/generate-version.js && tsc && cp src/*.html src/*.css src/logo.png favicon.ico dist/ && node bin/hash-css.js && node bin/cache-bust.js && npm run build:worker",
+    "build:worker": "node bin/generate-schema.js && wrangler deploy --dry-run --outdir dist/worker",
+    "dev:worker": "node bin/generate-schema.js && wrangler dev",
     "start": "npm run build && http-server dist -p 8888",
     "test": "node --loader tsm node_modules/mocha/bin/mocha.js --require ./tests/setup.ts tests/test_*.ts tests/**/*.ts",
     "test:coverage": "NODE_OPTIONS='--loader tsm' c8 --reporter=text --reporter=html --report-dir=coverage --include='src/**/*.ts' --include='src/**/*.js' node ./node_modules/mocha/bin/mocha.js --require ./tests/setup.ts tests/test_*.ts tests/**/*.ts"
@@ -39,10 +41,12 @@
   },
   "homepage": "https://13.thekaveman.dev/",
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
     "@eslint/js": "^10.0.1",
     "@types/chai": "^5.2.3",
     "@types/jsdom": "^30.0.0",
     "@types/mocha": "^10.0.10",
+    "@types/node": "^26.6.11",
     "@types/sinon": "^22.0.2",
     "@typescript-eslint/eslint-plugin": "^8.72.2",
     "@typescript-eslint/parser": "^8.72.2",
@@ -51,10 +55,12 @@
     "eslint": "^10.15.0",
     "http-server": "^14.1.1",
     "jsdom": "^27.0.0",
+    "miniflare": "^4.20260730.0",
     "mocha": "^12.0.3",
     "sinon": "^21.0.0",
     "tsm": "^2.3.0",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "wrangler": "^4.169.1"
   },
   "overrides": {
     "glob": "^14.0.6",

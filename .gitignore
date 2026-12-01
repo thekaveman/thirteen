@@ -1,8 +1,10 @@
 .env
-src/app/version.ts
+.wrangler/
 .nyc_output/
 built/
 coverage/
 dist/
 node_modules/
+src/app/version.ts
+src/worker/schema.js
 test-results/
