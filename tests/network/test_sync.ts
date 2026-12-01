@@ -398,4 +398,68 @@ describe("SyncManager", () => {
       expect(s2.storedEtag).to.equal('"etag-xxx"');
     });
   });
+
+  describe("online/offline transitions", () => {
+    it("should flush queued moves when the online event fires", async () => {
+      const sync = new SyncManager("ABCDE", api);
+      sync.queueMove({ roundNumber: 1 });
+      sync.queueMove({ roundNumber: 2 });
+
+      // Stub flush to avoid real network calls during event tests
+      const flushStub = sinon
+        .stub(sync, "flush")
+        .callsFake(async () => 2);
+
+      // Fire the online event
+      const event = new window.Event("online");
+      window.dispatchEvent(event);
+
+      // Give the async handler time to resolve
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(flushStub.calledOnce).to.be.true;
+      flushStub.restore();
+    });
+
+    it("should not call flush when the queue is empty", async () => {
+      const sync = new SyncManager("ABCDE", api);
+
+      const flushStub = sinon
+        .stub(sync, "flush")
+        .callsFake(async () => 0);
+
+      // Fire the online event
+      const event = new window.Event("online");
+      window.dispatchEvent(event);
+
+      // Give the async handler time to resolve
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(flushStub.called).to.be.false;
+      flushStub.restore();
+    });
+
+    it("should only flush when there are pending moves", async () => {
+      const sync = new SyncManager("ABCDE", api);
+
+      const flushStub = sinon
+        .stub(sync, "flush")
+        .callsFake(async () => 0);
+
+      // Fire online while empty
+      window.dispatchEvent(new window.Event("online"));
+      await new Promise((resolve) => setImmediate(resolve));
+      expect(flushStub.called).to.be.false;
+
+      // Queue moves, fire again
+      sync.queueMove({ roundNumber: 1 });
+      flushStub.resetHistory();
+      flushStub.callsFake(async () => 1);
+      window.dispatchEvent(new window.Event("online"));
+      await new Promise((resolve) => setImmediate(resolve));
+
+      expect(flushStub.calledOnce).to.be.true;
+      flushStub.restore();
+    });
+  });
 });

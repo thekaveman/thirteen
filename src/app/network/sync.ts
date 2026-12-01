@@ -19,6 +19,7 @@ export class SyncManager {
   #etagKey: string;
   #apiClient: ApiClient;
   #queue: QueuedMove[];
+  #onlineHandler: (() => void) | null;
 
   /**
    * @param gameId The game ID this manager is syncing for.
@@ -29,6 +30,27 @@ export class SyncManager {
     this.#etagKey = `13_etag_${this.#gameId}`;
     this.#apiClient = apiClient;
     this.#queue = this.#loadThisQueue();
+    this.#onlineHandler = this.#createOnlineHandler();
+    this.#bindOnlineListener();
+  }
+
+  /**
+   * Create the online event handler that flushes queued moves.
+   */
+  #createOnlineHandler(): () => void {
+    return async () => {
+      if (this.#queue.length > 0) {
+        await this.flush();
+      }
+    };
+  }
+
+  /**
+   * Bind the online event listener, if the browser API is available.
+   */
+  #bindOnlineListener(): void {
+    if (typeof window === "undefined") return;
+    window.addEventListener("online", this.#onlineHandler!);
   }
 
   /**
