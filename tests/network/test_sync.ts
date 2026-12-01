@@ -215,16 +215,91 @@ describe("SyncManager", () => {
       sync.queueMove({ roundNumber: 2 });
       sync.queueMove({ roundNumber: 3 });
 
-      // Make the second patch fail
-      patchStub.onSecondCall().rejects(new Error("Network error"));
+      // Make all patch calls fail
+      patchStub.throws(new Error("Network error"));
+
+      const count = await sync.flush();
+      expect(count).to.equal(0);
+      expect(sync.queueLength).to.equal(3); // all back in queue
+
+      // Verify the first move is back at front
+      const moved = sync.nextMove();
+      expect(moved!.state).to.deep.equal({ roundNumber: 1 });
+    });
+
+    it("should retry a failed move with exponential backoff before giving up", async () => {
+      const sync = new SyncManager("ABCDE", api);
+      sync.queueMove({ roundNumber: 1 });
+
+      // Fail first 3 attempts, succeed on 4th (after 3 retries)
+      patchStub.onCall(0).rejects(new Error("Network error"));
+      patchStub.onCall(1).rejects(new Error("Network error"));
+      patchStub.onCall(2).rejects(new Error("Network error"));
+      patchStub.onCall(3).resolves({
+        id: "ABCDE",
+        state: { roundNumber: 1 },
+        updatedAt: "2026-01-01T00:00:00.000Z",
+      });
 
       const count = await sync.flush();
       expect(count).to.equal(1);
-      expect(sync.queueLength).to.equal(2); // failed + third are back in queue
+      expect(sync.queueLength).to.equal(0);
+      expect(patchStub.callCount).to.equal(4); // 3 failed + 1 success
+    });
 
-      // Verify the failed move is back at front
+    it("should stop retrying a move and requeue it after exhausting all retries", async () => {
+      const sync = new SyncManager("ABCDE", api);
+      sync.queueMove({ roundNumber: 1 });
+      sync.queueMove({ roundNumber: 2 });
+
+      // Fail the first move on every attempt
+      patchStub.throws(new Error("Network error"));
+
+      const count = await sync.flush();
+      expect(count).to.equal(0);
+      expect(sync.queueLength).to.equal(2); // first move requeued + second never attempted
+      // First attempt + 3 retries = 4 calls
+      expect(patchStub.callCount).to.equal(4);
+      // First move is back at the front of the queue
       const moved = sync.nextMove();
-      expect(moved!.state).to.deep.equal({ roundNumber: 2 });
+      expect(moved!.state).to.deep.equal({ roundNumber: 1 });
+    });
+
+    it("should succeed on retry and continue with remaining moves", async () => {
+      const sync = new SyncManager("ABCDE", api);
+      sync.queueMove({ roundNumber: 1 });
+      sync.queueMove({ roundNumber: 2 });
+      sync.queueMove({ roundNumber: 3 });
+
+      // Fail first attempt of first move, succeed on retry
+      patchStub.onFirstCall().rejects(new Error("Network error"));
+      // Second move succeeds immediately
+      // Third move succeeds immediately
+
+      const count = await sync.flush();
+      expect(count).to.equal(3); // all succeed (first after 1 retry)
+      expect(sync.queueLength).to.equal(0);
+    });
+
+    it("should not retry moves that succeed on first attempt", async () => {
+      const sync = new SyncManager("ABCDE", api);
+      sync.queueMove({ roundNumber: 1 });
+
+      const count = await sync.flush();
+      expect(count).to.equal(1);
+      expect(patchStub.callCount).to.equal(1); // only 1 attempt
+    });
+
+    it("should respect maxRetries parameter", async () => {
+      const sync = new SyncManager("ABCDE", api);
+      sync.queueMove({ roundNumber: 1 });
+
+      patchStub.throws(new Error("Network error"));
+
+      const count = await sync.flush(1); // max 1 retry (2 total attempts)
+      expect(count).to.equal(0);
+      expect(patchStub.callCount).to.equal(2); // initial + 1 retry
+      expect(sync.queueLength).to.equal(1);
     });
 
     it("should clear queue from localStorage on successful flush", async () => {

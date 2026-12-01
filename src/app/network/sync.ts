@@ -3,6 +3,9 @@ import type { QueuedMove } from "./types.js";
 
 export const QUEUE_STORAGE_KEY = "13_sync";
 
+const DEFAULT_MAX_RETRIES = 3;
+const INITIAL_RETRY_DELAY_MS = 100;
+
 /**
  * Manages the offline move queue and server sync for async multiplayer.
  *
@@ -116,29 +119,51 @@ export class SyncManager {
 
   /**
    * Flush all queued moves to the server.
-   * Processes moves in FIFO order. Stops on first failure.
-   * Returns the number of moves successfully flushed.
+   * Processes moves in FIFO order. On failure, retries the move with
+   * exponential backoff (100ms, 200ms, 400ms) up to `maxRetries` times.
+   * If a move exhausts all retries, it is placed back in the queue and
+   * subsequent moves are not attempted.
+   *
+   * @param maxRetries Maximum retry attempts per move (default 3).
+   * @returns The number of moves successfully flushed.
    */
-  async flush(): Promise<number> {
+  async flush(maxRetries: number = DEFAULT_MAX_RETRIES): Promise<number> {
     let flushed = 0;
 
     while (this.#queue.length > 0) {
       const move = this.#queue.shift();
       if (!move) break;
 
-      try {
-        await this.#apiClient.patchGame(this.#gameId, move.state);
+      let success = false;
+
+      for (let attempt = 0; attempt <= maxRetries; attempt++) {
+        try {
+          await this.#apiClient.patchGame(this.#gameId, move.state);
+          success = true;
+          break;
+        } catch {
+          if (attempt < maxRetries) {
+            const delay = INITIAL_RETRY_DELAY_MS * Math.pow(2, attempt);
+            await new Promise((resolve) => setTimeout(resolve, delay));
+          }
+        }
+      }
+
+      if (success) {
         flushed++;
-      } catch {
-        // Put the failed move back at the front of the queue
+      } else {
+        // All retries exhausted — put back at front
         this.#queue.unshift(move);
         break;
       }
     }
 
     // Persist remaining queue state
-    if (flushed > 0) {
-      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify([...this.#loadOtherQueues(), ...this.#queue]));
+    if (flushed > 0 || this.#queue.length > 0) {
+      localStorage.setItem(
+        QUEUE_STORAGE_KEY,
+        JSON.stringify([...this.#loadOtherQueues(), ...this.#queue])
+      );
     }
 
     return flushed;
