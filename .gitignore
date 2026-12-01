@@ -1,4 +1,5 @@
 .env
+.wrangler/
 .nyc_output/
 built/
 coverage/
