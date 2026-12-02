@@ -54,13 +54,13 @@
     "chai": "^6.2.0",
     "eslint": "^10.15.0",
     "http-server": "^14.1.1",
-    "jsdom": "^27.0.0",
+    "jsdom": "^31.0.1",
     "miniflare": "^4.20260730.0",
     "mocha": "^12.0.3",
     "sinon": "^21.0.0",
     "tsm": "^2.3.0",
     "typescript": "^6.0.3",
-    "wrangler": "^4.169.1"
+    "wrangler": "^4.170.0"
   },
   "overrides": {
     "glob": "^14.0.6",
