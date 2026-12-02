@@ -11,8 +11,8 @@
     "build:worker": "node bin/generate-schema.js && wrangler deploy --dry-run --outdir dist/worker",
     "dev:worker": "node bin/generate-schema.js && wrangler dev",
     "start": "npm run build && http-server dist -p 8888",
-    "test": "node --loader tsm node_modules/mocha/bin/mocha.js --require ./tests/setup.ts tests/test_*.ts tests/**/*.ts",
-    "test:coverage": "NODE_OPTIONS='--loader tsm' c8 --reporter=text --reporter=html --report-dir=coverage --include='src/**/*.ts' --include='src/**/*.js' node ./node_modules/mocha/bin/mocha.js --require ./tests/setup.ts tests/test_*.ts tests/**/*.ts"
+    "test": "tsx node_modules/mocha/bin/mocha.js --require ./tests/setup.ts tests/test_*.ts tests/**/*.ts",
+    "test:coverage": "c8 --reporter=text --reporter=html --report-dir=coverage --include='src/**/*.ts' --include='src/**/*.js' tsx ./node_modules/mocha/bin/mocha.js --require ./tests/setup.ts tests/test_*.ts tests/**/*.ts"
   },
   "c8": {
     "all": true,
@@ -58,7 +58,7 @@
     "miniflare": "^4.20260730.0",
     "mocha": "^12.0.3",
     "sinon": "^21.0.0",
-    "tsm": "^2.3.0",
+    "tsx": "^4.23.0",
     "typescript": "^6.0.3",
     "wrangler": "^4.170.0"
   },
