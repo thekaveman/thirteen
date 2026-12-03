@@ -88,10 +88,19 @@ body {
 
 header {
   background-color: var(--color-primary-green);
-  padding: 0.5em 0;
-  text-align: center;
+  padding: var(--spacing-s) var(--spacing-s);
   color: var(--color-white);
   flex-shrink: 0;
+  text-align: center;
+}
+
+.header-content {
+  width: 90%;
+  max-width: 800px;
+  margin: 0 auto;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
 }
 
 header a,
@@ -104,15 +113,20 @@ header a:hover {
   text-decoration: underline;
 }
 
+.header-branding {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--spacing-xxs);
+}
+
 .logo {
-  width: 100px;
-  margin: 0 auto;
-  display: block;
+  width: 50px;
 }
 
 h1 {
-  font-size: var(--font-size-l);
-  text-shadow: 2px 2px 4px var(--color-shadow-light);
+  font-size: var(--font-size-m);
+  text-shadow: 1px 1px 3px var(--color-shadow-light);
   margin: 0;
 }
 
@@ -655,15 +669,15 @@ button:disabled,
   }
 
   header {
-    padding: 1em 0;
+    padding: var(--spacing-m) 0;
   }
 
   .logo {
-    width: 150px;
+    width: 80px;
   }
 
   h1 {
-    font-size: var(--font-size-xl);
+    font-size: var(--font-size-l);
   }
 
   #game-board {
@@ -777,6 +791,15 @@ button:disabled,
     padding-bottom: 40px;
   }
 
+  h1 {
+    font-size: var(--font-size-s);
+    margin-left: -6px;
+  }
+
+  .logo {
+    width: 50px;
+  }
+
   #game-container {
     height: 100vh;
     height: 100dvh;
@@ -826,14 +849,6 @@ button:disabled,
     padding: var(--spacing-s) var(--spacing-xs);
     font-size: var(--font-size-xs);
     min-height: 44px;
-  }
-
-  h1 {
-    font-size: var(--font-size-s);
-  }
-
-  .logo {
-    width: 60px;
   }
 
   /* Card typography and dimensions */
