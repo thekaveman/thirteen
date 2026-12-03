@@ -131,7 +131,7 @@ h1 {
 }
 
 h2 {
-  font-size: var(--font-size-s);
+  font-size: var(--font-size-xs);
   margin: 0;
   margin-bottom: var(--spacing-xs);
 }
@@ -146,7 +146,7 @@ h2 {
 
 #play-area {
   margin-bottom: var(--spacing-s);
-  padding: var(--spacing-s);
+  padding: var(--spacing-m);
   border: 1px solid var(--color-dark-gray);
   border-radius: var(--border-radius-m);
   width: 90%;
@@ -159,7 +159,7 @@ h2 {
   display: flex;
   flex-direction: column;
   align-items: center;
-  width: 95%;
+  width: 90%;
   max-width: 800px;
   gap: var(--spacing-s);
 }
@@ -171,9 +171,8 @@ h2 {
   border-radius: var(--border-radius-m);
   background-color: #f9f9f9;
   box-shadow: var(--box-shadow-s);
-  width: 95%;
-  max-width: 800px;
-  padding: var(--spacing-xs);
+  width: 100%;
+  padding: var(--spacing-s);
   padding-bottom: var(--spacing-l);
   height: 200px;
 }
@@ -811,6 +810,10 @@ button:disabled,
     padding-bottom: 128px;
   }
 
+  #play-area {
+    padding: var(--spacing-s);
+  }
+
   #players-hands {
     gap: var(--spacing-s);
   }
@@ -891,10 +894,6 @@ button:disabled,
   .combination-examples {
     gap: 6px;
     margin-top: 0px;
-  }
-
-  .player-hand > h2 {
-    font-size: 0.9em;
   }
 
   .cards-container {
