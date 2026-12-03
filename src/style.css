@@ -754,7 +754,7 @@ button:disabled,
 
   #controls {
     position: fixed;
-    bottom: 40px;
+    bottom: 32px;
     left: 0;
     right: 0;
     justify-content: center;
