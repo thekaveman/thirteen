@@ -418,10 +418,21 @@ button:hover {
   color: var(--color-darker-gray);
 }
 
-#start-game-button {
+#start-game-button,
+#help-container .back-button {
   background-color: var(--color-start-button);
   color: var(--color-white);
   border-color: var(--color-start-button);
+  padding: var(--spacing-s) var(--spacing-l);
+  border-radius: var(--border-radius-s);
+  text-decoration: none;
+  transition: var(--transition-background);
+  display: inline-block;
+}
+
+#start-game-button:hover,
+#help-container .start-button:hover {
+  opacity: 0.9;
 }
 
 #add-ai-player-button {
