@@ -1,3 +1,4 @@
+export { type PlayEntry } from "./state.js";
 export { Card, Deck } from "./deck.js";
 export { GameClient } from "./client.js";
 export { Game } from "./game.js";

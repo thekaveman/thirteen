@@ -188,6 +188,12 @@ describe("StateManager.migrate", () => {
     expect(migrated.gamesResigned).to.deep.equal([1]);
     expect(migrated.roundsWon).to.deep.equal([2]);
   });
+
+  it("should fill in missing playHistory field during migration", () => {
+    const partialState = { numPlayers: 2 } as Partial<ReturnType<typeof StateManager.createDefault>>;
+    const migrated = sm.migrate(partialState as Partial<ReturnType<typeof StateManager.createDefault>>);
+    expect(migrated.playHistory).to.be.an("array").that.is.empty;
+  });
 });
 
 describe("StateManager", () => {
