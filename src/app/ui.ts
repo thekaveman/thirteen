@@ -1,5 +1,6 @@
 import type { GameClient } from "./game/client.js";
 import type { Card } from "./game/deck.js";
+import type { PlayEntry } from "./game/state.js";
 import { AI_PERSONAS } from "./ai/personas.js";
 import { COMBINATION_TYPES, Card as CardClass, Rules } from "./game/index.js";
 import { PLAYER_TYPES } from "./player/index.js";
@@ -19,6 +20,10 @@ export interface UIId {
   startGameButton: string;
   cancelButton: string;
   resetButton: string;
+  historyButton: string;
+  historyModal: string;
+  historyCloseButton: string;
+  historyContent: string;
   aiSelection: string;
   aiDropdown: string;
   aiDescription: string;
@@ -45,6 +50,10 @@ const UI_ELEMENTS: Record<keyof UIId, UIElementDef> = {
   startGameButton: { id: "start-game-button", event: "startClicked" },
   cancelButton: { id: "cancel-button", event: "cancelClicked" },
   resetButton: { id: "reset-button", event: "resetClicked" },
+  historyButton: { id: "history-button", event: "historyClicked" },
+  historyModal: { id: "history-modal" },
+  historyCloseButton: { id: "history-close-button", event: "historyClosed" },
+  historyContent: { id: "history-content" },
   aiSelection: { id: "ai-selection", tag: "div" },
   aiDropdown: { id: "ai-dropdown", tag: "select" },
   aiDescription: { id: "ai-description", tag: "p" },
@@ -85,6 +94,10 @@ export class UI {
   startGameButton!: HTMLElement | null;
   cancelButton!: HTMLElement | null;
   resetButton!: HTMLElement | null;
+  historyButton!: HTMLElement | null;
+  historyModal!: HTMLElement | null;
+  historyCloseButton!: HTMLElement | null;
+  historyContent!: HTMLElement | null;
   aiSelection!: HTMLElement | null;
   aiDropdown!: HTMLSelectElement | null;
   aiDescription!: HTMLElement | null;
@@ -98,9 +111,7 @@ export class UI {
   constructor(gameClient: GameClient) {
     this.gameClient = gameClient;
     this.rules = new Rules();
-    this.id = Object.fromEntries(
-      Object.entries(UI_ELEMENTS).map(([k, v]) => [k, v.id]),
-    ) as unknown as UIId;
+    this.id = Object.fromEntries(Object.entries(UI_ELEMENTS).map(([k, v]) => [k, v.id])) as unknown as UIId;
     this.messageTimeout = null;
     this._listeners = {};
 
@@ -146,8 +157,131 @@ export class UI {
     for (const [prop, def] of Object.entries(UI_ELEMENTS)) {
       if (!def.event) continue;
       const btn = (this as unknown as Record<string, HTMLElement | null>)[prop];
-      if (btn) btn.addEventListener("click", () => this.emit(def.event!, undefined));
+      if (btn)
+        btn.addEventListener("click", (e) => {
+          // Prevent default for history button to avoid page jump
+          if (def.event === "historyClicked") e.preventDefault();
+          this.emit(def.event!, undefined);
+        });
     }
+  }
+
+  /**
+   * Attaches modal-specific event listeners (overlay click, Escape key).
+   */
+  #bindModalListeners(): void {
+    // Close modal when clicking the overlay background
+    if (this.historyModal) {
+      this.historyModal.addEventListener("click", (e) => {
+        if ((e.target as HTMLElement).id === "history-modal") {
+          this.closeHistory();
+        }
+      });
+    }
+    // Close modal on Escape key
+    const handleKeydown = (e: KeyboardEvent): void => {
+      if (e.key === "Escape") {
+        this.closeHistory();
+        document.removeEventListener("keydown", handleKeydown);
+      }
+    };
+    document.addEventListener("keydown", handleKeydown);
+  }
+
+  /**
+   * Opens the history modal.
+   */
+  openHistory(): void {
+    if (this.historyModal) {
+      this.closeHistory(); // Clear any existing content first
+      this.renderPlayHistory();
+      this.historyModal.style.display = "flex";
+    }
+  }
+
+  /**
+   * Closes the history modal.
+   */
+  closeHistory(): void {
+    if (this.historyModal) {
+      this.historyModal.style.display = "none";
+    }
+  }
+
+  /**
+   * Renders the play history in the modal.
+   */
+  renderPlayHistory(): void {
+    if (!this.historyContent) return;
+
+    const history = this.gameClient.getPlayHistory();
+
+    if (history.length === 0) {
+      this.historyContent.innerHTML = `<div class="history-empty">Start a game to see the play log</div>`;
+      return;
+    }
+
+    const grouped = this.gameClient.getPlayHistoryGroupedByRound();
+    const currentRound = this.gameClient.getCurrentPlayRound();
+
+    let html = "";
+    for (const [round, entries] of grouped) {
+      html += this.#renderHistoryRound(round, entries, currentRound);
+    }
+
+    this.historyContent.innerHTML = html;
+  }
+
+  /** Renders a single round's container with toggle and entries. */
+  #renderHistoryRound(round: number, entries: PlayEntry[], currentRound: number): string {
+    const isCurrentRound = round === currentRound;
+    const checked = isCurrentRound ? " checked" : "";
+    const labelText = isCurrentRound ? `Round ${round} (current)` : `Round ${round}`;
+    let html = `<div class="history-round">`;
+    html += `<input type="checkbox" class="round-checkbox" id="round-toggle-${round}"${checked}>`;
+    html += `<label class="round-toggle" for="round-toggle-${round}"></label>`;
+    html += `<div class="history-round-label">${labelText}</div>`;
+    html += `<div class="round-content">`;
+    for (const entry of entries) {
+      html += this.#renderHistoryEntry(entry);
+    }
+    html += `</div></div>`;
+    return html;
+  }
+
+  /** Renders a single play history entry (pass, win, resign, or play). */
+  #renderHistoryEntry(entry: PlayEntry): string {
+    const playerName = `Player ${entry.playerIndex + 1}`;
+    let html = `<div class="history-entry">`;
+    html += `<span class="history-entry-player">${playerName}</span>`;
+
+    switch (entry.action) {
+      case "pass":
+        html += `<span class="history-entry-action pass">passed</span>`;
+        break;
+      case "win":
+        html += `<span class="history-entry-action win">won the game!</span>`;
+        break;
+      case "resign":
+        html += `<span class="history-entry-action resign">resigned</span>`;
+        break;
+      default:
+        html += `<div class="history-play-area">`;
+        html += `<div class="cards-container">`;
+        for (const card of entry.cards ?? []) {
+          html += this.#renderHistoryCard(card);
+        }
+        html += `</div></div>`;
+    }
+
+    html += `</div>`;
+    return html;
+  }
+
+  /** Renders a single card span with appropriate color class. */
+  #renderHistoryCard(card: Card): string {
+    const colorClass = card.suit === "♥" || card.suit === "♦" ? "red" : "black";
+    return `<span class="card ${colorClass}">${card.rank}${card.suit}</span>`;
   }
 
   /**
@@ -157,6 +291,7 @@ export class UI {
     if (typeof document !== "undefined") {
       this.#bindDOMElements();
       this.#bindEventListeners();
+      this.#bindModalListeners();
     }
     // Footer version is static — render it as soon as UI is initialized
     this.updateFooterVersion();
@@ -200,9 +335,7 @@ export class UI {
   getCombinationTypeIndicator(combinationType: string, playPile?: Card[]): string {
     // Four-of-a-kind needs bomb context (bomb vs normal)
     if (combinationType === COMBINATION_TYPES.FOUR_OF_A_KIND) {
-      return this.rules.isBomb(combinationType, playPile)
-        ? "\uD83D\uDCA3"
-        : COMBINATION_EMOJI[COMBINATION_TYPES.FOUR_OF_A_KIND];
+      return this.rules.isBomb(combinationType, playPile) ? "\uD83D\uDCA3" : COMBINATION_EMOJI[COMBINATION_TYPES.FOUR_OF_A_KIND];
     }
     return COMBINATION_EMOJI[combinationType] ?? "\uD83D\uDFE2";
   }
@@ -483,10 +616,7 @@ export class UI {
   #highlightPlayerClasses(handDiv: HTMLElement, playerIndex: number): void {
     const playerPassed = this.gameClient.game?.gameState?.playerPassed?.[playerIndex];
     const isCurrentPlayer = playerIndex === this.gameClient.getCurrentPlayerIndex();
-    handDiv.classList.toggle(
-      "current",
-      isCurrentPlayer && this.gameClient.isGameStarted() && !playerPassed,
-    );
+    handDiv.classList.toggle("current", isCurrentPlayer && this.gameClient.isGameStarted() && !playerPassed);
 
     if (this.gameClient.isGameOver()) {
       const isResigned = this.gameClient.game?.gameState?.resigned;

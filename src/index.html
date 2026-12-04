@@ -24,7 +24,7 @@
             <h1>Thirteen</h1>
           </div>
           <nav class="header-menu">
-            <a href="help.html">📖 Help</a>
+            <a href="#" id="history-button">📜</a>
           </nav>
         </div>
       </header>
@@ -49,9 +49,19 @@
     </div>
     <div id="game-footer" class="game-footer">
       <span class="made-by"
-        >Made with ❤️ by thekaveman | <a href="https://github.com/thekaveman/thirteen" target="_blank">Source code</a> |
+        >❤️ thekaveman | <a href="https://github.com/thekaveman/thirteen" target="_blank">⌨️ Source</a> |
       </span>
+      <a href="help.html">📖 Help</a> |
       <span class="version"></span>
+    </div>
+    <div id="history-modal" class="modal-overlay" style="display: none">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h2>📜 Play Log</h2>
+          <button id="history-close-button">&times;</button>
+        </div>
+        <div id="history-content" class="modal-body"></div>
+      </div>
     </div>
     <script type="module">
       import { App } from "./app/app.js";
