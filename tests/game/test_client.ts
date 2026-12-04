@@ -2,15 +2,17 @@ import { beforeEach, describe, it } from "mocha";
 import { AI_PERSONAS } from "../../src/app/ai/personas.js";
 import { expect } from "chai";
 import * as sinon from "sinon";
-import { Deck, Card, Game, GameClient } from "../../src/app/game/index.js";
+import { Deck, Card, Game, GameClient, StateManager } from "../../src/app/game/index.js";
 import { HumanPlayer, AIPlayer, PLAYER_TYPES } from "../../src/app/player/index.js";
 import { MockAI, MockUI } from "../mocks.ts";
+
+const TEST_STATE_KEY = `${StateManager.STATE_KEY}-client-tests`;
 
 describe("GameClient", () => {
   let game: Game, gameClient: GameClient;
 
   beforeEach(() => {
-    game = new Game(new Deck());
+    game = new Game(new Deck(), TEST_STATE_KEY);
     gameClient = new GameClient(game);
   });
 
@@ -378,5 +380,154 @@ describe("GameClient", () => {
     const spy = sinon.spy(game, "win");
     gameClient.win();
     sinon.assert.calledOnce(spy);
+  });
+
+  describe("getPlayHistory()", () => {
+    it("should return the playHistory array from the game state", () => {
+      const game2 = new Game(new (class {
+        cards = [];
+        shuffle() {}
+        deal() { return []; }
+      } as unknown as typeof Card)());
+      const gc = new GameClient(game2);
+      const card = new Card("A", "♠");
+      game2.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+
+      const history = gc.getPlayHistory();
+
+      expect(history).to.have.lengthOf(1);
+      expect(history[0]).to.have.property("action", "play");
+    });
+
+    it("should return an empty array when no plays have been made", () => {
+      const game2 = new Game(new (class {
+        cards = [];
+        shuffle() {}
+        deal() { return []; }
+      } as unknown as typeof Card)());
+      const gc = new GameClient(game2);
+
+      const history = gc.getPlayHistory();
+
+      expect(history).to.be.an("array").that.is.empty;
+    });
+  });
+
+  describe("clearPlayHistory()", () => {
+    it("should clear playHistory when called explicitly", () => {
+      const game2 = new Game(new (class {
+        cards = [];
+        shuffle() {}
+        deal() { return []; }
+      } as unknown as typeof Card)());
+      const gc = new GameClient(game2);
+      const card = new Card("4", "♠");
+      game2.gameState.playHistory = [
+        { round: 1, playerIndex: 0, action: "play", cards: [card] },
+        { round: 1, playerIndex: 1, action: "pass" },
+      ];
+
+      gc.clearPlayHistory();
+
+      expect(game2.gameState.playHistory).to.be.an("array").that.is.empty;
+    });
+
+    it("should clear playHistory when reset() followed by clearPlayHistory() is called", () => {
+      const card = new Card("4", "♠");
+      game.gameState.currentPlayer = 0;
+      game.gameState.numPlayers = 2;
+      game.gameState.players = [
+        new HumanPlayer(new GameClient(game), 0),
+        new HumanPlayer(new GameClient(game), 1),
+      ];
+      game.gameState.playerHands = [[card], []];
+      game.gameState.selectedCards = [card];
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+
+      game.reset();
+      gameClient.clearPlayHistory();
+
+      expect(game.gameState.playHistory).to.be.an("array").that.is.empty;
+    });
+  });
+
+  describe("getPlayHistoryGroupedByRound()", () => {
+    it("should group entries by round number", () => {
+      const game2 = new Game(new (class {
+        cards = [];
+        shuffle() {}
+        deal() { return []; }
+      } as unknown as typeof Card)(), TEST_STATE_KEY);
+      const gc = new GameClient(game2);
+      game2.gameState.playHistory = [
+        { round: 1, playerIndex: 0, action: "play", cards: [new Card("3", "♠")] },
+        { round: 1, playerIndex: 1, action: "pass" },
+        { round: 2, playerIndex: 0, action: "play", cards: [new Card("5", "♦")] },
+      ];
+
+      const grouped = gc.getPlayHistoryGroupedByRound();
+
+      expect(grouped.size).to.equal(2);
+      expect(grouped.get(1)!).to.have.lengthOf(2);
+      expect(grouped.get(2)!).to.have.lengthOf(1);
+    });
+
+    it("should return an empty map when history is empty", () => {
+      const game2 = new Game(new (class {
+        cards = [];
+        shuffle() {}
+        deal() { return []; }
+      } as unknown as typeof Card)(), TEST_STATE_KEY);
+      const gc = new GameClient(game2);
+
+      const grouped = gc.getPlayHistoryGroupedByRound();
+
+      expect(grouped.size).to.equal(0);
+    });
+  });
+
+  describe("getCurrentPlayRound()", () => {
+    it("should return the max round when game is active", () => {
+      const game2 = new Game(new (class {
+        cards = [];
+        shuffle() {}
+        deal() { return []; }
+      } as unknown as typeof Card)(), TEST_STATE_KEY);
+      const gc = new GameClient(game2);
+      game2.gameState.gameStarted = true;
+      game2.gameState.playHistory = [
+        { round: 1, playerIndex: 0, action: "play", cards: [new Card("3", "♠")] },
+        { round: 2, playerIndex: 0, action: "play", cards: [new Card("5", "♦")] },
+      ];
+
+      expect(gc.getCurrentPlayRound()).to.equal(2);
+    });
+
+    it("should return 0 when game is not started", () => {
+      const game2 = new Game(new (class {
+        cards = [];
+        shuffle() {}
+        deal() { return []; }
+      } as unknown as typeof Card)(), TEST_STATE_KEY);
+      const gc = new GameClient(game2);
+      game2.gameState.gameStarted = false;
+      game2.gameState.playHistory = [
+        { round: 1, playerIndex: 0, action: "play", cards: [new Card("3", "♠")] },
+      ];
+
+      expect(gc.getCurrentPlayRound()).to.equal(0);
+    });
+
+    it("should return 0 when history is empty", () => {
+      const game2 = new Game(new (class {
+        cards = [];
+        shuffle() {}
+        deal() { return []; }
+      } as unknown as typeof Card)(), TEST_STATE_KEY);
+      const gc = new GameClient(game2);
+      game2.gameState.gameStarted = true;
+
+      expect(gc.getCurrentPlayRound()).to.equal(0);
+    });
   });
 });
