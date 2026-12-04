@@ -399,7 +399,7 @@ describe("App", function () {
       const setTimeoutFnStub = this.sandbox.stub(app, "setTimeout").callsFake((fn) => setTimeout(fn, 2000) as any);
       app.nextTurn();
       expect(setTimeoutFnStub.calledOnce).to.be.true;
-      expect(setTimeoutFnStub.getCall(0).args[1]).to.equal(2000);
+      expect(setTimeoutFnStub.getCall(0).args[1]).to.equal(750);
 
       // Manually trigger the callback passed to setTimeout
       const callback = setTimeoutFnStub.getCall(0).args[0];

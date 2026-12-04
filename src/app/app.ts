@@ -43,8 +43,7 @@ export class App {
     this.attachHooks(); // attach analytics hooks
 
     this.ui = ui;
-    this.setTimeout =
-      typeof window !== "undefined" ? setTimeout.bind(window) : undefined;
+    this.setTimeout = typeof window !== "undefined" ? setTimeout.bind(window) : undefined;
 
     this.ui.init();
     this.ui.on("playClicked", () => this.handleHumanPlay());
@@ -405,7 +404,7 @@ export class App {
     log(
       `nextTurn called. Current player: ${this.gameClient.getCurrentPlayerIndex()}, type: ${
         this.gameClient.getCurrentPlayer()!.type
-      }`,
+      }`
     );
     if (this.gameClient.isGameOver()) {
       return;
@@ -423,7 +422,7 @@ export class App {
 
     if (currentPlayer.type === PLAYER_TYPES.AI) {
       if (this.setTimeout) {
-        this.setTimeout(() => this.handleAITurn(), 2000);
+        this.setTimeout(() => this.handleAITurn(), 750);
       }
     } else {
       log("Human player's turn. Waiting for user input.");
