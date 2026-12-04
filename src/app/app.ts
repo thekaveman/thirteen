@@ -61,6 +61,8 @@ export class App {
     this.ui.on("addAIPlayerClicked", () => this.handleAddAIPlayerClick());
     this.ui.on("removeAIPlayerClicked", () => this.handleRemoveAIPlayerClick());
     this.ui.on("cardClicked", (card: unknown) => this.handleCardClick(card as Card));
+    this.ui.on("historyClicked", () => this.ui.openHistory());
+    this.ui.on("historyClosed", () => this.ui.closeHistory());
 
     this.selectedAI = AI_PERSONAS.random.name;
     this.aiPlayers = [];
@@ -214,6 +216,10 @@ export class App {
 
   handleNewGameClick(): void {
     log("Game initialized");
+    // Clear history and persist to localStorage BEFORE init() loads from localStorage.
+    // This prevents load() from restoring the old history.
+    this.gameClient.clearPlayHistory();
+    this.gameClient.save();
     this.init();
   }
 
@@ -269,6 +275,9 @@ export class App {
     this.aiPlayers = [];
     this.lastRoundWinnerIndex = null;
     this.gameClient.reset();
+    // clearStorage() wipes localStorage, but reset() doesn't clear playHistory.
+    // Clear it in-memory before init() so it's empty when setPlayers() saves.
+    this.gameClient.clearPlayHistory();
     this.init();
   }
 
