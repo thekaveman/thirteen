@@ -26,6 +26,7 @@ export class App {
   ui: UI;
   setTimeout: ((_fn: () => void, _ms: number) => number) | undefined;
   humanPlayer!: Player | null;
+  gameLoaded = false;
   selectedAI: string;
   aiPlayers: Player[];
   numAIPlayers: number;
@@ -213,13 +214,11 @@ export class App {
     this.ui.renderSelectedCards();
   }
 
-  handleNewGameClick(): void {
+  async handleNewGameClick(): Promise<void> {
     log("Game initialized");
-    // Clear history and persist to localStorage BEFORE init() loads from localStorage.
-    // This prevents load() from restoring the old history.
     this.gameClient.clearPlayHistory();
     this.gameClient.save();
-    this.init();
+    await this.init();
   }
 
   handleCancelClick(): void {
@@ -269,14 +268,12 @@ export class App {
   handleResetButtonClick(): void {
     log("Game reset");
     this.clearStorage();
-    // Reset AI state before calling gameClient.reset() so init() starts fresh
+    // Reset AI state before re-initializing
     this.numAIPlayers = 1;
     this.aiPlayers = [];
     this.lastRoundWinnerIndex = null;
     this.gameClient.reset();
-    // clearStorage() wipes localStorage, but reset() doesn't clear playHistory.
-    // Clear it in-memory before init() so it's empty when setPlayers() saves.
-    this.gameClient.clearPlayHistory();
+    // Re-initialize with a fresh game (init creates players, sets them up, and deals)
     this.init();
   }
 
@@ -335,36 +332,19 @@ export class App {
       id: crypto.randomUUID(),
     });
 
-    // Attempt to load game state
-    const loadedGameState = await this.gameClient.load(this.ui);
-    if (loadedGameState.loaded && !loadedGameState.gameOver) {
-      // Restore AI configuration from saved state
-      this.numAIPlayers = this.gameClient.getNumAIPlayers();
-      const aiPersonas = this.gameClient.getAIPersonas();
+    // Create AI players + deal
+    await this.#startNewGame();
+    this.gameClient.setPlayers([this.humanPlayer, ...this.aiPlayers]);
 
-      // Create AI players with saved personas
-      this.aiPlayers = [];
-      for (let i = 0; i < this.numAIPlayers; i++) {
-        const persona = aiPersonas[i];
-        const aiPlayer = await createPlayer({
-          gameClient: this.gameClient,
-          type: PLAYER_TYPES.AI,
-          number: i + 1,
-          persona: persona || AI_PERSONAS.random.name,
-          id: crypto.randomUUID(),
-        });
-        this.aiPlayers.push(aiPlayer);
-      }
+    // Render initial UI with dealt hands and start button
+    this.ui.render();
+  }
 
-      this.gameClient.setPlayers([this.humanPlayer, ...this.aiPlayers], { skipDeal: true });
-      this.ui.render();
-      return;
-    }
-
-    // No saved game, or game is over: start a new one
-    this.gameClient.init();
-
-    // Use saved AI configuration if available, otherwise create a default one
+  /**
+   * Creates AI players for a new game.
+   * Uses saved AI configuration if available, otherwise defaults to 1 random AI.
+   */
+  async #startNewGame(): Promise<void> {
     const savedNumAIPlayers = this.gameClient.getNumAIPlayers();
     if (savedNumAIPlayers > 0) {
       this.numAIPlayers = savedNumAIPlayers;
@@ -393,11 +373,45 @@ export class App {
       });
       this.aiPlayers = [aiPlayer];
     }
+  }
 
-    this.gameClient.setPlayers([this.humanPlayer, ...this.aiPlayers]);
+  /**
+   * Attempts to restore a saved game from localStorage.
+   * If a saved game exists and is not over, restores player state.
+   * Otherwise does nothing (game remains empty, ready for init()).
+   * @returns true if a game was restored, false otherwise.
+   */
+  async #restoreIfAvailable(): Promise<boolean> {
+    const loadedGameState = await this.gameClient.load(this.ui);
+    if (loadedGameState.loaded && !loadedGameState.gameOver) {
+      this.gameLoaded = true;
+      this.numAIPlayers = this.gameClient.getNumAIPlayers();
+      const aiPersonas = this.gameClient.getAIPersonas();
 
-    // Render initial UI with dealt hands and start button
-    this.ui.render();
+      // Create AI players with saved personas (load() already created player instances
+      // with correct IDs, but we need AI instances for gameplay)
+      this.aiPlayers = [];
+      for (let i = 0; i < this.numAIPlayers; i++) {
+        const persona = aiPersonas[i] || AI_PERSONAS.random.name;
+        const aiPlayer = await createPlayer({
+          gameClient: this.gameClient,
+          type: PLAYER_TYPES.AI,
+          number: i + 1,
+          persona: persona || AI_PERSONAS.random.name,
+          id: crypto.randomUUID(),
+        });
+        this.aiPlayers.push(aiPlayer);
+      }
+
+      // load() created a human player in gameState.players.
+      // Use it (correct ID from saved state) + our AI instances.
+      const restoredHumanPlayer = this.gameClient.game?.gameState?.players?.[0] as Player | undefined;
+      const players = restoredHumanPlayer ? [restoredHumanPlayer, ...this.aiPlayers] : [...this.aiPlayers];
+      this.gameClient.setPlayers(players, { skipDeal: true });
+      this.ui.render();
+      return true;
+    }
+    return false;
   }
 
   nextTurn(): void {
@@ -433,6 +447,8 @@ export class App {
 
   /**
    * Factory function to create an App instance with customizable dependencies.
+   * Attempts to restore from localStorage first; if no saved game exists,
+   * initializes a fresh game.
    * @param options Options for creating the app.
    * @returns A new App instance.
    */
@@ -450,7 +466,12 @@ export class App {
     const gameClient = new GameClientClass(game);
     const app = new App(gameClient, new UICls(gameClient), new AnalyticsCls());
 
-    await app.init();
+    // Attempt to restore from saved state first
+    const restored = await app.#restoreIfAvailable();
+    // Only initialize a fresh game if nothing was restored
+    if (!restored) {
+      await app.init();
+    }
     return app;
   }
 }

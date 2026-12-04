@@ -383,9 +383,9 @@ export class MockUI {
     this._listeners[eventName].push(listener);
   }
 
-  emit(eventName, data) {
+  async emit(eventName, data) {
     if (this._listeners[eventName]) {
-      this._listeners[eventName].forEach((listener) => listener(data));
+      await Promise.all(this._listeners[eventName].map((listener) => listener(data)));
     }
   }
 

@@ -206,12 +206,13 @@ describe("Game", () => {
   });
 
   describe("Reset", () => {
-    it("reset() should completely reset the game", () => {
+    it("reset() should reset cumulative stats and generate a new ID", () => {
       const originalGameId = game.id;
       game.gameState.numPlayers = 2;
       game.gameState.gamesWon = [1, 2];
       game.gameState.gamesPlayed = [5, 3];
       game.gameState.gamesResigned = [0, 1];
+      game.gameState.numAIPlayers = 2;
 
       game.reset();
 
@@ -219,7 +220,15 @@ describe("Game", () => {
       expect(game.gameState.gamesWon).to.deep.equal([0, 0]);
       expect(game.gameState.gamesPlayed).to.deep.equal([0, 0]);
       expect(game.gameState.gamesResigned).to.deep.equal([0, 0]);
-      expect(game.gameState.roundNumber).to.equal(1); // Check that init() was called
+      expect(game.gameState.numAIPlayers).to.equal(0);
+      // Round state is NOT reset by reset() — that's setPlayers()/init() responsibility
+    });
+
+    it("reset() should trigger the onGameReset hook", () => {
+      const hookSpy = sinon.spy();
+      game.hooks.onGameReset = hookSpy;
+      game.reset();
+      expect(hookSpy.called).to.be.true;
     });
   });
 

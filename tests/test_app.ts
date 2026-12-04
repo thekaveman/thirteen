@@ -49,9 +49,12 @@ describe("App", function () {
 
   describe("Initialization", function () {
     it("init() should initialize the game and UI", async function () {
+      const setPlayersSpy = this.sandbox.spy(gameClient, "setPlayers");
+
       await app.init();
-      expect(game.initCalled).to.be.true;
-      expect(ui.initCalled).to.be.true;
+
+      expect(setPlayersSpy.called).to.be.true;
+      expect(ui.renderCalled).to.be.true;
     });
 
     it("init() should use default setTimeout", async function () {
@@ -60,52 +63,25 @@ describe("App", function () {
       expect(app.setTimeout).to.not.be.null;
     });
 
-    it("init() should load a saved game if one exists and is not over", async function () {
+    it("init() should always start fresh (no loading from storage)", async function () {
       game.loadWillSucceed = true;
       game.gameOverOnLoad = false;
       const setPlayersSpy = this.sandbox.spy(gameClient, "setPlayers");
 
       await app.init();
 
-      expect(game.loadCalled).to.be.true;
-      expect(ui.renderCalled).to.be.true;
-      expect(game.initCalled).to.be.false;
+      expect(game.loadCalled).to.be.false;
       expect(setPlayersSpy.called).to.be.true;
+      // Verify setPlayers was called without skipDeal (fresh game)
+      const callArgs = setPlayersSpy.firstCall.args[1];
+      expect(callArgs?.skipDeal).to.not.be.true;
     });
 
-    it("init() should restore AI configuration from saved game state", async function () {
-      game.loadWillSucceed = true;
-      game.gameOverOnLoad = false;
-
-      // Pre-set AI configuration on the game state so getNumAIPlayers/getAIPersonas
-      // return the expected values when init() calls them
-      game.gameState.numAIPlayers = 2;
-      game.gameState.aiPersonas = [AI_PERSONAS.aggressive.name, AI_PERSONAS.conservative.name];
-
+    it("init() should create default AI configuration", async function () {
       const setPlayersSpy = this.sandbox.spy(gameClient, "setPlayers");
 
       await app.init();
 
-      expect(game.loadCalled).to.be.true;
-      expect(app.numAIPlayers).to.equal(2);
-      expect(app.aiPlayers.length).to.equal(2);
-      expect(setPlayersSpy.called).to.be.true;
-      // Verify setPlayers was called with human + 2 AI players
-      const callArgs = setPlayersSpy.firstCall.args[0];
-      expect(callArgs).to.have.lengthOf(3);
-      expect(callArgs[0].type).to.equal("human");
-      expect(callArgs[1].type).to.equal("ai");
-      expect(callArgs[2].type).to.equal("ai");
-    });
-
-    it("init() should create default AI configuration when no saved game exists", async function () {
-      game.loadWillSucceed = false;
-      const setPlayersSpy = this.sandbox.spy(gameClient, "setPlayers");
-
-      await app.init();
-
-      expect(game.loadCalled).to.be.true;
-      expect(game.initCalled).to.be.true;
       expect(app.numAIPlayers).to.equal(1);
       expect(app.aiPlayers.length).to.equal(1);
       expect(setPlayersSpy.called).to.be.true;
@@ -116,22 +92,6 @@ describe("App", function () {
       expect(callArgs[1].type).to.equal("ai");
     });
 
-    it("init() should start a new game if the saved game is over", async function () {
-      game.loadWillSucceed = true;
-      game.gameOverOnLoad = true;
-      game.gameState.numAIPlayers = 2;
-      game.gameState.aiPersonas = [AI_PERSONAS.aggressive.name, AI_PERSONAS.conservative.name];
-      const setPlayersSpy = this.sandbox.spy(gameClient, "setPlayers");
-
-      await app.init();
-
-      expect(game.loadCalled).to.be.true;
-      expect(game.initCalled).to.be.true;
-      expect(setPlayersSpy.called).to.be.true;
-      expect(ui.renderCalled).to.be.true;
-      expect(app.numAIPlayers).to.equal(2);
-      expect(app.aiPlayers.length).to.equal(2);
-    });
   });
 
   describe("Factory Function", function () {
@@ -211,7 +171,7 @@ describe("App", function () {
       const setAIPersonaSpy = this.sandbox.spy(gameClient, "setAIPersona");
       const setPlayersSpy = this.sandbox.spy(gameClient, "setPlayers");
 
-      ui.emit("aiChanged", { persona: AI_PERSONAS.aggressive.name, playerIndex: 1 });
+      await ui.emit("aiChanged", { persona: AI_PERSONAS.aggressive.name, playerIndex: 1 });
 
       expect(app.selectedAI).to.equal(AI_PERSONAS.aggressive.name);
       expect(setAIPersonaSpy.calledWith(1, AI_PERSONAS.aggressive.name)).to.be.true;
@@ -252,7 +212,7 @@ describe("App", function () {
       const setPlayersSpy = this.sandbox.spy(gameClient, "setPlayers");
       const nextTurnSpy = this.sandbox.spy(app, "nextTurn");
 
-      ui.emit("startClicked");
+      await ui.emit("startClicked");
 
       // setPlayers should NOT be called here (it was called during init())
       expect(setPlayersSpy.called).to.be.false;
@@ -278,14 +238,15 @@ describe("App", function () {
       await app.init();
       const preGameNumAIPlayers = app.numAIPlayers;
       const preGameAIPlayersLength = app.aiPlayers.length;
+      const setPlayersSpy = this.sandbox.spy(gameClient, "setPlayers");
       const initSpy = this.sandbox.spy(app, "init");
-      ui.emit("newGameClicked");
-      expect(game.initCalled).to.be.true;
+      await ui.emit("newGameClicked");
       expect(game.saveCalled).to.be.true;
       expect(initSpy.called).to.be.true;
-      clock.tick(1001);
       expect(app.numAIPlayers).to.equal(preGameNumAIPlayers);
       expect(app.aiPlayers.length).to.equal(preGameAIPlayersLength);
+      // setPlayers should be called again (from the new init())
+      expect(setPlayersSpy.callCount).to.be.greaterThan(0);
     });
 
     it("handleResetButtonClick() should clear storage and reset the game", async function () {
@@ -293,7 +254,7 @@ describe("App", function () {
       const clearStorageSpy = this.sandbox.spy(app, "clearStorage");
       const appInitSpy = this.sandbox.spy(app, "init");
       const analyticsSpy = this.sandbox.spy(analytics, "gameReset");
-      ui.emit("resetClicked");
+      await ui.emit("resetClicked");
       expect(clearStorageSpy.called).to.be.true;
       expect(game.resetCalled).to.be.true;
       expect(appInitSpy.called).to.be.true;
@@ -309,7 +270,7 @@ describe("App", function () {
       const clearSelectedSpy = this.sandbox.spy(gameClient, "clearSelectedCards");
       const renderSelectedSpy = this.sandbox.spy(ui, "renderSelectedCards");
 
-      ui.emit("cancelClicked");
+      await ui.emit("cancelClicked");
 
       expect(clearSelectedSpy.called).to.be.true;
       expect(renderSelectedSpy.called).to.be.true;
@@ -382,7 +343,7 @@ describe("App", function () {
   describe("Turn Logic", function () {
     it("nextTurn() should not call handleAITurn for a human player", async function () {
       await app.init();
-      ui.emit("startClicked");
+      await ui.emit("startClicked");
       gameClient.setCurrentPlayer(0); // Human
       const handleAITurnSpy = this.sandbox.spy(app, "handleAITurn");
       app.nextTurn();
@@ -667,7 +628,7 @@ describe("App", function () {
       const clearSelectedSpy = this.sandbox.spy(gameClient, "clearSelectedCards");
       const resignSpy = this.sandbox.spy(game, "resign");
 
-      ui.emit("cancelClicked");
+      await ui.emit("cancelClicked");
 
       expect(game.gameState.resignConfirming).to.be.false;
       expect(clearSelectedSpy.called).to.be.false;
@@ -685,7 +646,7 @@ describe("App", function () {
       const clearSelectedSpy = this.sandbox.spy(gameClient, "clearSelectedCards");
       const renderSelectedSpy = this.sandbox.spy(ui, "renderSelectedCards");
 
-      ui.emit("cancelClicked");
+      await ui.emit("cancelClicked");
 
       expect(clearSelectedSpy.called).to.be.true;
       expect(renderSelectedSpy.called).to.be.true;

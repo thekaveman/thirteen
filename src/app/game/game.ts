@@ -89,8 +89,17 @@ export class Game {
 
   /**
    * Initializes the game state for a new round or game, preserving cumulative wins and game ID.
+   * When numPlayers is 0, sets up empty stats arrays (used during construction).
+   * When numPlayers > 0, resets all round state and deals.
    */
   init(): void {
+    // When numPlayers is 0, just set up empty arrays (during construction)
+    if (this.gameState.numPlayers === 0) {
+      this.gameState.roundsWon = [];
+      this.gameState.gamesResigned = [];
+      this.hooks.onGameInit(new GameClient(this));
+      return;
+    }
     this.#resetForNewGame();
     this.gameState.roundsWon = new Array(this.gameState.numPlayers).fill(0);
     this.gameState.gamesResigned = new Array(this.gameState.numPlayers).fill(0);
@@ -293,6 +302,7 @@ export class Game {
 
   /**
    * Resets the entire game, including generating a new game ID and clearing cumulative wins.
+   * Does NOT reset round state — that's handled by setPlayers() or init().
    */
   reset(): void {
     this.id = crypto.randomUUID();
@@ -300,7 +310,6 @@ export class Game {
     this.gameState.gamesWon = new Array(this.gameState.numPlayers).fill(0);
     this.gameState.gamesPlayed = new Array(this.gameState.numPlayers).fill(0);
     this.gameState.gamesResigned = new Array(this.gameState.numPlayers).fill(0);
-    this.init();
     this.hooks.onGameReset(new GameClient(this));
   }
 
@@ -337,7 +346,6 @@ export class Game {
         this.#resetForNewGame();
         this.gameState.playerHands = players.map(() => []);
       }
-      this.save();
     }
   }
 
