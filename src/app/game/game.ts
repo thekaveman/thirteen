@@ -191,6 +191,13 @@ export class Game {
     this.gameState.playerPassed[this.gameState.currentPlayer] = true;
     this.#clearSelectedCards();
 
+    // Record the pass in history
+    this.gameState.playHistory.push({
+      round: this.gameState.roundNumber,
+      playerIndex: this.gameState.currentPlayer,
+      action: "pass",
+    });
+
     this.hooks.onPlayerPassed(new GameClient(this));
 
     // Check if round should end (all non-last players have passed)
@@ -232,6 +239,14 @@ export class Game {
       if (cardIndex > -1) {
         currentPlayerHand.splice(cardIndex, 1);
       }
+    });
+
+    // Record the play in history
+    this.gameState.playHistory.push({
+      round: this.gameState.roundNumber,
+      playerIndex: this.gameState.currentPlayer,
+      action: "play",
+      cards: [...this.gameState.selectedCards],
     });
 
     this.hooks.onPlayerMoved(new GameClient(this));
@@ -327,6 +342,13 @@ export class Game {
   }
 
   /**
+   * Clears the play history. Called when starting a brand new game.
+   */
+  clearPlayHistory(): void {
+    this.gameState.playHistory = [];
+  }
+
+  /**
    * Resizes a stats array to the target length.
    * - Grows by pushing zeros if shorter
    * - Truncates if longer
@@ -397,6 +419,12 @@ export class Game {
     this.gameState.gameOver = true;
     this.gameState.gameStarted = false;
     this.#incrementGamesPlayed();
+    // Record the win in the current round's history
+    this.gameState.playHistory.push({
+      round: this.gameState.roundNumber,
+      playerIndex: this.gameState.currentPlayer,
+      action: "win",
+    });
     this.save();
     this.hooks.onGameWon(new GameClient(this));
   }
@@ -410,6 +438,13 @@ export class Game {
     this.gameState.resigned = true;
     this.gameState.resignedPlayer = playerIndex;
     this.gameState.gameStarted = false;
+
+    // Record the resignation in the current round's history
+    this.gameState.playHistory.push({
+      round: this.gameState.roundNumber,
+      playerIndex: playerIndex,
+      action: "resign",
+    });
 
     // Clear the board and turn state so the UI renders cleanly
     this.gameState.playPile = [];
