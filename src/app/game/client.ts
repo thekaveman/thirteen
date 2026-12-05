@@ -1,6 +1,7 @@
 import { Card } from "./deck.js";
 import { Game } from "./game.js";
 import type { Player } from "../player/base.js";
+import type { PlayEntry } from "./state.js";
 import type { HumanPlayer } from "../player/human.js";
 import type { AIPlayer } from "../player/ai.js";
 import { PLAYER_TYPES } from "../player/index.js";
@@ -261,6 +262,52 @@ export class GameClient {
       return playerTurns[playerIndex];
     }
     return playerTurns;
+  }
+
+  /**
+   * Gets the play history.
+   */
+  getPlayHistory(): PlayEntry[] {
+    return this.game.gameState.playHistory;
+  }
+
+  /**
+   * Groups play history entries by round number.
+   * @returns A map of round number → entries for that round.
+   */
+  getPlayHistoryGroupedByRound(): Map<number, PlayEntry[]> {
+    const rounds = new Map<number, PlayEntry[]>();
+    for (const entry of this.game.gameState.playHistory) {
+      const roundEntries = rounds.get(entry.round) ?? [];
+      roundEntries.push(entry);
+      rounds.set(entry.round, roundEntries);
+    }
+    return rounds;
+  }
+
+  /**
+   * Returns the current/last round number for the "(current)" label.
+   * - If game is active: the most recent round with plays
+   * - If game has ended or not started: 0 (no label shown)
+   */
+  getCurrentPlayRound(): number {
+    const history = this.game.gameState.playHistory;
+    if (!this.game.gameState.gameStarted || history.length === 0) return 0;
+    return Math.max(...history.map((e) => e.round));
+  }
+
+  /**
+   * Clears the play history. Called when starting a brand new game.
+   */
+  clearPlayHistory(): void {
+    this.game.clearPlayHistory();
+  }
+
+  /**
+   * Saves the current game state to localStorage.
+   */
+  save(): void {
+    this.game.save();
   }
 
   /**

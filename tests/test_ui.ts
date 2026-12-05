@@ -56,6 +56,130 @@ describe("UI", () => {
     localStorage.clear();
   });
 
+  describe("Play history", () => {
+    beforeEach(() => {
+      game.reset();
+      game.gameState.numPlayers = 2;
+      const players = [new HumanPlayer(gameClient, 0), new HumanPlayer(gameClient, 1)];
+      gameClient.setPlayers(players, { skipDeal: true });
+      gameClient.setPlayerHands([[new Card("3", "♠")], [new Card("4", "♦")]]);
+      gameClient.setCurrentPlayer(0);
+      game.gameState.gameStarted = true;
+    });
+
+    it("openHistory() should show the modal with display:flex", () => {
+      ui.openHistory();
+      expect(ui.historyModal.style.display).to.equal("flex");
+    });
+
+    it("closeHistory() should hide the modal", () => {
+      ui.openHistory();
+      expect(ui.historyModal.style.display).to.equal("flex");
+      ui.closeHistory();
+      expect(ui.historyModal.style.display).to.equal("none");
+    });
+
+    it("clicking the modal backdrop should close the modal", () => {
+      ui.openHistory();
+      expect(ui.historyModal.style.display).to.equal("flex");
+      ui.historyModal.click(); // Simulate click on the overlay
+      expect(ui.historyModal.style.display).to.equal("none");
+    });
+
+    it("renderPlayHistory() should show empty message when no game started", () => {
+      game.gameState.gameStarted = false;
+      game.gameState.playHistory = [];
+      ui.renderPlayHistory();
+      expect(ui.historyContent.innerHTML).to.include("Start a game to see the play log");
+    });
+
+    it("renderPlayHistory() should show empty message when game started but no history", () => {
+      game.gameState.playHistory = [];
+      ui.renderPlayHistory();
+      expect(ui.historyContent.innerHTML).to.include("Start a game to see the play log");
+    });
+
+    it("renderPlayHistory() should show history after game has ended", () => {
+      const card = new Card("K", "♠");
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+      game.gameState.gameStarted = false; // Game has ended
+      game.gameState.gameOver = true;
+      ui.renderPlayHistory();
+      // History should still be visible even though gameEnded
+      expect(ui.historyContent.innerHTML).to.not.include("Start a game to see the play log");
+      expect(ui.historyContent.innerHTML).to.include("Player 1");
+      expect(ui.historyContent.innerHTML).to.include("K♠");
+      // No "(current)" label when game has ended
+      expect(ui.historyContent.innerHTML).to.not.include("(current)");
+    });
+
+    it("renderPlayHistory() should render play entries in history", () => {
+      const card = new Card("A", "♠");
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+      ui.renderPlayHistory();
+      expect(ui.historyContent.innerHTML).to.include("Player 1");
+      expect(ui.historyContent.innerHTML).to.include("A♠");
+    });
+
+    it("renderPlayHistory() should render pass entries in history", () => {
+      game.gameState.playHistory = [{ round: 1, playerIndex: 1, action: "pass" }];
+      ui.renderPlayHistory();
+      expect(ui.historyContent.innerHTML).to.include("Player 2");
+      expect(ui.historyContent.innerHTML).to.include("passed");
+    });
+
+    it("renderPlayHistory() should render win entries in history", () => {
+      game.gameState.playHistory = [
+        { round: 1, playerIndex: 0, action: "play", cards: [new Card("A", "♠")] },
+        { round: 1, playerIndex: 0, action: "win" },
+      ];
+      ui.renderPlayHistory();
+      expect(ui.historyContent.innerHTML).to.include("Player 1");
+      expect(ui.historyContent.innerHTML).to.include("won the game!");
+    });
+
+    it("renderPlayHistory() should render resigned entries in history", () => {
+      game.gameState.playHistory = [{ round: 2, playerIndex: 1, action: "resign" }];
+      ui.renderPlayHistory();
+      expect(ui.historyContent.innerHTML).to.include("Player 2");
+      expect(ui.historyContent.innerHTML).to.include("resigned");
+    });
+
+    it("renderPlayHistory() should group entries by round with round labels", () => {
+      game.gameState.playHistory = [
+        { round: 1, playerIndex: 0, action: "play", cards: [new Card("3", "♠")] },
+        { round: 1, playerIndex: 1, action: "pass" },
+        { round: 2, playerIndex: 0, action: "play", cards: [new Card("5", "♦")] },
+      ];
+      ui.renderPlayHistory();
+      expect(ui.historyContent.innerHTML).to.include("Round 1");
+      expect(ui.historyContent.innerHTML).to.include("Round 2");
+      expect(ui.historyContent.innerHTML).to.include("history-round");
+    });
+
+    it("renderPlayHistory() should mark the current round", () => {
+      // When game is active, current = the round with the most recent plays
+      game.gameState.playHistory = [
+        { round: 1, playerIndex: 0, action: "play", cards: [new Card("3", "♠")] },
+        { round: 2, playerIndex: 0, action: "play", cards: [new Card("5", "♦")] },
+      ];
+      ui.renderPlayHistory();
+      // Round 2 is the current (most recent) round
+      expect(ui.historyContent.innerHTML).to.include("Round 2 (current)");
+    });
+
+    it("renderPlayHistory() should mark the round with entries as current when game is active", () => {
+      // Round 1 has entries, game is active (gameStarted = true from beforeEach)
+      // So the most recent round (1) is the current round
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [new Card("3", "♠")] }];
+      ui.renderPlayHistory();
+
+      // Round 1 (current) should appear with checked checkbox
+      expect(ui.historyContent.innerHTML).to.include('id="round-toggle-1" checked');
+      expect(ui.historyContent.innerHTML).to.include("Round 1 (current)");
+    });
+  });
+
   it("createCardElement() should create a card element with correct properties", () => {
     const cardBlack = new Card("A", "♠");
     const cardRed = new Card("K", "♦");

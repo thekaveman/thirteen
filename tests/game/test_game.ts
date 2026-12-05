@@ -21,7 +21,6 @@ describe("Game", () => {
     localStorage.clear();
   });
 
-
   describe("Initialization", () => {
     it("should initialize with correct default game state", () => {
       expect(game.gameState.numPlayers).to.equal(0);
@@ -79,7 +78,6 @@ describe("Game", () => {
       expect(game.gameState.resignedPlayer).to.equal(-1);
     });
   });
-
 
   describe("Player Setup", () => {
     it("setPlayers() should initialize players and associated game state", () => {
@@ -207,14 +205,14 @@ describe("Game", () => {
     });
   });
 
-
   describe("Reset", () => {
-    it("reset() should completely reset the game", () => {
+    it("reset() should reset cumulative stats and generate a new ID", () => {
       const originalGameId = game.id;
       game.gameState.numPlayers = 2;
       game.gameState.gamesWon = [1, 2];
       game.gameState.gamesPlayed = [5, 3];
       game.gameState.gamesResigned = [0, 1];
+      game.gameState.numAIPlayers = 2;
 
       game.reset();
 
@@ -222,10 +220,17 @@ describe("Game", () => {
       expect(game.gameState.gamesWon).to.deep.equal([0, 0]);
       expect(game.gameState.gamesPlayed).to.deep.equal([0, 0]);
       expect(game.gameState.gamesResigned).to.deep.equal([0, 0]);
-      expect(game.gameState.roundNumber).to.equal(1); // Check that init() was called
+      expect(game.gameState.numAIPlayers).to.equal(0);
+      // Round state is NOT reset by reset() — that's setPlayers()/init() responsibility
+    });
+
+    it("reset() should trigger the onGameReset hook", () => {
+      const hookSpy = sinon.spy();
+      game.hooks.onGameReset = hookSpy;
+      game.reset();
+      expect(hookSpy.called).to.be.true;
     });
   });
-
 
   describe("Save and Load", () => {
     it("save() should save the game state to localStorage", () => {
@@ -373,8 +378,186 @@ describe("Game", () => {
       expect(loaded.loaded).to.be.true;
       expect(newGame.gameState.playerPassed).to.deep.equal([false, false, false]);
     });
-  });
 
+    it("playHistory should be saved to localStorage with the rest of the state", () => {
+      game.gameState.currentPlayer = 0;
+      game.gameState.numPlayers = 2;
+      game.gameState.players = [
+        new HumanPlayer(new GameClient(game), 0),
+        new HumanPlayer(new GameClient(game), 1),
+      ];
+      const card = new Card("K", "♠");
+      game.gameState.playerHands = [[card], []];
+      game.gameState.selectedCards = [card];
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+
+      game.save();
+
+      const saved = localStorage.getItem(TEST_STATE_KEY);
+      expect(saved).to.exist;
+      const parsed = JSON.parse(saved);
+      expect(parsed.gameState.playHistory).to.have.lengthOf(1);
+      expect(parsed.gameState.playHistory[0].action).to.equal("play");
+    });
+
+    it("playHistory should be loaded from localStorage and restored", async () => {
+      const card = new Card("A", "♥");
+      game.gameState.currentPlayer = 0;
+      game.gameState.numPlayers = 1;
+      game.gameState.players = [new HumanPlayer(new GameClient(game), 0)];
+      game.gameState.playerHands = [[card]];
+      game.gameState.selectedCards = [card];
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+
+      game.save();
+
+      const newGame = new Game(new MockDeck(), TEST_STATE_KEY);
+      const loaded = await newGame.load(new MockUI(new GameClient(newGame)));
+
+      expect(loaded.loaded).to.be.true;
+      expect(newGame.gameState.playHistory).to.have.lengthOf(1);
+      expect(newGame.gameState.playHistory[0].round).to.equal(1);
+      expect(newGame.gameState.playHistory[0].playerIndex).to.equal(0);
+      expect(newGame.gameState.playHistory[0].action).to.equal("play");
+    });
+
+    it("should migrate missing playHistory field during load", async () => {
+      const card = new Card("A", "♠");
+      game.gameState.currentPlayer = 0;
+      game.gameState.numPlayers = 1;
+      game.gameState.players = [new HumanPlayer(new GameClient(game), 0)];
+      game.gameState.playerHands = [[card]];
+      game.save();
+
+      // Simulate old save without playHistory
+      const saved = JSON.parse(localStorage.getItem(TEST_STATE_KEY)!);
+      delete saved.gameState.playHistory;
+      localStorage.setItem(TEST_STATE_KEY, JSON.stringify(saved));
+
+      const newGame = new Game(new MockDeck(), TEST_STATE_KEY);
+      const loaded = await newGame.load(new MockUI(new GameClient(newGame)));
+
+      expect(loaded.loaded).to.be.true;
+      expect(newGame.gameState.playHistory).to.be.an("array").that.is.empty;
+    });
+
+    it("should preserve history after init() on a loaded game-over state", async () => {
+      const card = new Card("K", "♠");
+      game.gameState.currentPlayer = 0;
+      game.gameState.numPlayers = 2;
+      game.gameState.players = [
+        new HumanPlayer(new GameClient(game), 0),
+        new HumanPlayer(new GameClient(game), 1),
+      ];
+      game.gameState.playerHands = [[card], []];
+      game.gameState.selectedCards = [card];
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+      game.gameState.gameOver = true;
+      game.gameState.gameStarted = false;
+
+      game.save();
+
+      // Simulate loading and re-initializing (as App does)
+      const newGame = new Game(new MockDeck(), TEST_STATE_KEY);
+      const loaded = await newGame.load(new MockUI(new GameClient(newGame)));
+
+      // After load, history is still present (it was restored from saved state)
+      expect(loaded.loaded).to.be.true;
+      expect(newGame.gameState.playHistory).to.have.lengthOf(1);
+
+      // After init(), history should STILL be present (init doesn't clear it)
+      newGame.init();
+      expect(newGame.gameState.playHistory).to.have.lengthOf(1);
+
+      // After setPlayers (skipDeal), history should STILL be present
+      newGame.setPlayers([
+        new HumanPlayer(new GameClient(newGame), 0),
+        new HumanPlayer(new GameClient(newGame), 1),
+      ], { skipDeal: true });
+      expect(newGame.gameState.playHistory).to.have.lengthOf(1);
+    });
+
+    it("should have empty history for a fresh game (no saved state)", async () => {
+      const newGame = new Game(new MockDeck(), TEST_STATE_KEY);
+      const loaded = await newGame.load(new MockUI(new GameClient(newGame)));
+
+      expect(loaded.loaded).to.be.false;
+
+      // After init(), history should be empty (fresh game)
+      newGame.init();
+      expect(newGame.gameState.playHistory).to.be.an("array").that.is.empty;
+    });
+
+    it("should clear history when clearPlayHistory() + save() is called before init()", async () => {
+      const card = new Card("K", "♠");
+      game.gameState.currentPlayer = 0;
+      game.gameState.numPlayers = 2;
+      game.gameState.players = [
+        new HumanPlayer(new GameClient(game), 0),
+        new HumanPlayer(new GameClient(game), 1),
+      ];
+      game.gameState.playerHands = [[card], []];
+      game.gameState.selectedCards = [card];
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+      game.gameState.gameOver = true;
+      game.gameState.gameStarted = false;
+
+      game.save();
+
+      // Simulate "New Game" button flow: clearPlayHistory() + save() before init()
+      const newGame = new Game(new MockDeck(), TEST_STATE_KEY);
+      const gc = new GameClient(newGame);
+
+      // Clear and persist (as handleNewGameClick does)
+      gc.clearPlayHistory();
+      gc.save();
+
+      // Now load should see empty history
+      await newGame.load(new MockUI(gc));
+      expect(newGame.gameState.playHistory).to.be.an("array").that.is.empty;
+
+      // After init(), still empty
+      newGame.init();
+      expect(newGame.gameState.playHistory).to.be.an("array").that.is.empty;
+    });
+
+    it("should preserve history after load when no explicit clear is called", async () => {
+      const card = new Card("K", "♠");
+      game.gameState.currentPlayer = 0;
+      game.gameState.numPlayers = 2;
+      game.gameState.players = [
+        new HumanPlayer(new GameClient(game), 0),
+        new HumanPlayer(new GameClient(game), 1),
+      ];
+      game.gameState.playerHands = [[card], []];
+      game.gameState.selectedCards = [card];
+      game.gameState.playHistory = [{ round: 1, playerIndex: 0, action: "play", cards: [card] }];
+      game.gameState.gameOver = true;
+      game.gameState.gameStarted = false;
+
+      game.save();
+
+      // Simulate page reload after game ends (no button handler called)
+      const newGame = new Game(new MockDeck(), TEST_STATE_KEY);
+      const gc = new GameClient(newGame);
+
+      // Load without any explicit clearing
+      const loaded = await newGame.load(new MockUI(gc));
+      expect(loaded.loaded).to.be.true;
+      expect(newGame.gameState.playHistory).to.have.lengthOf(1);
+
+      // After init() (as App would call), history is preserved
+      newGame.init();
+      expect(newGame.gameState.playHistory).to.have.lengthOf(1);
+
+      // After setPlayers() (without skipDeal), history is still preserved
+      newGame.setPlayers([
+        new HumanPlayer(new GameClient(newGame), 0),
+        new HumanPlayer(new GameClient(newGame), 1),
+      ]);
+      expect(newGame.gameState.playHistory).to.have.lengthOf(1);
+    });
+  });
 
   describe("Gameplay", () => {
     it("nextPlayer() should cycle through players", () => {
@@ -530,7 +713,6 @@ describe("Game", () => {
       });
     });
   });
-
 
   describe("Turn Order & Passing", () => {
     beforeEach(() => {
@@ -891,7 +1073,6 @@ describe("Game", () => {
     });
   });
 
-
   describe("Game Statistics", () => {
     describe("gamesWon", () => {
       beforeEach(() => {
@@ -1030,10 +1211,7 @@ describe("Game", () => {
       });
 
       it("should initialize gamesResigned array in setPlayers()", () => {
-        const players = [
-          new HumanPlayer(new GameClient(game), 0),
-          new HumanPlayer(new GameClient(game), 1),
-        ];
+        const players = [new HumanPlayer(new GameClient(game), 0), new HumanPlayer(new GameClient(game), 1)];
         game.setPlayers(players);
 
         expect(game.gameState.gamesResigned).to.be.an("array").that.has.lengthOf(2);
@@ -1042,6 +1220,223 @@ describe("Game", () => {
     });
   });
 
+  describe("Play History", () => {
+    describe("playCards() records history", () => {
+      it("should record a play entry when playCards() is called", () => {
+        game.gameState.currentPlayer = 0;
+        game.gameState.numPlayers = 2;
+        game.gameState.players = [new HumanPlayer(new GameClient(game), 0), new HumanPlayer(new GameClient(game), 1)];
+        const cardToPlay = new Card("4", "♠");
+        game.gameState.playerHands = [[cardToPlay, new Card("3", "♦")], [new Card("5", "♦")]];
+        game.gameState.selectedCards = [cardToPlay];
+        game.gameState.playPile = [];
+
+        game.playCards();
+
+        // Only the play entry — player doesn't win (still has cards)
+        expect(game.gameState.playHistory).to.have.lengthOf(1);
+        expect(game.gameState.playHistory[0]).to.deep.equal({
+          round: 1,
+          playerIndex: 0,
+          action: "play",
+          cards: [cardToPlay],
+        });
+      });
+
+      it("should record the correct round number for plays in round 2", () => {
+        game.gameState.currentPlayer = 0;
+        game.gameState.numPlayers = 2;
+        game.gameState.players = [new HumanPlayer(new GameClient(game), 0), new HumanPlayer(new GameClient(game), 1)];
+        game.gameState.roundNumber = 2;
+        const cardToPlay = new Card("5", "♦");
+        game.gameState.playerHands = [[cardToPlay], []];
+        game.gameState.selectedCards = [cardToPlay];
+        game.gameState.playPile = [new Card("3", "♠")];
+        game.gameState.lastPlayerToPlay = 1;
+        game.gameState.playerPassed = [false, false];
+
+        game.playCards();
+
+        expect(game.gameState.playHistory[0]).to.have.property("round", 2);
+      });
+    });
+
+    describe("passTurn() records history", () => {
+      it("should record a pass entry when passTurn() succeeds", () => {
+        game.gameState.numPlayers = 3;
+        game.gameState.currentPlayer = 0;
+        game.gameState.consecutivePasses = 0;
+        game.gameState.playPile = [new Card("3", "♠")];
+        game.gameState.selectedCards = [];
+
+        const passSuccessful = game.passTurn();
+
+        expect(passSuccessful).to.be.true;
+        expect(game.gameState.playHistory).to.have.lengthOf(1);
+        expect(game.gameState.playHistory[0]).to.deep.equal({
+          round: 1,
+          playerIndex: 0,
+          action: "pass",
+        });
+      });
+
+      it("should NOT record a pass when passTurn() fails (first play of round)", () => {
+        game.gameState.playPile = [];
+        game.gameState.currentPlayer = 0;
+        game.passTurn();
+
+        expect(game.gameState.playHistory).to.be.an("array").that.is.empty;
+      });
+
+      it("should record the correct player index for passes", () => {
+        game.gameState.numPlayers = 3;
+        game.gameState.players = [
+          new HumanPlayer(new GameClient(game), 0),
+          new HumanPlayer(new GameClient(game), 1),
+          new HumanPlayer(new GameClient(game), 2),
+        ];
+        game.gameState.currentPlayer = 2;
+        game.gameState.playPile = [new Card("A", "♠")];
+        game.gameState.lastPlayerToPlay = 0;
+        game.gameState.playerPassed = [false, true, false];
+
+        game.passTurn();
+
+        expect(game.gameState.playHistory[0]).to.have.property("playerIndex", 2);
+      });
+    });
+
+    describe("win() records history", () => {
+      it("should add a win entry to the current round when a player wins", () => {
+        game.gameState.currentPlayer = 0;
+        game.gameState.roundNumber = 3;
+        game.gameState.numPlayers = 2;
+        game.gameState.players = [new HumanPlayer(new GameClient(game), 0), new HumanPlayer(new GameClient(game), 1)];
+        game.gameState.playerHands = [[new Card("K", "♠")], [new Card("Q", "♠"), new Card("J", "♦")]];
+        game.gameState.selectedCards = [new Card("K", "♠")];
+        game.gameState.playPile = [new Card("5", "♣")];
+        game.gameState.lastPlayerToPlay = 0;
+        game.gameState.playerPassed = [false, false];
+
+        game.playCards();
+
+        // Should have play + win entries
+        expect(game.gameState.playHistory).to.have.lengthOf(2);
+        expect(game.gameState.playHistory[0]).to.deep.equal({
+          round: 3,
+          playerIndex: 0,
+          action: "play",
+          cards: [new Card("K", "♠")],
+        });
+        expect(game.gameState.playHistory[1]).to.deep.equal({
+          round: 3,
+          playerIndex: 0,
+          action: "win",
+        });
+      });
+    });
+
+    describe("resign() records history", () => {
+      it("should add a resigned entry to the current round when a player resigns", () => {
+        game.gameState.currentPlayer = 1;
+        game.gameState.roundNumber = 2;
+        game.gameState.numPlayers = 2;
+        game.gameState.players = [new HumanPlayer(new GameClient(game), 0), new HumanPlayer(new GameClient(game), 1)];
+        game.gameState.playerHands = [[new Card("A", "♠"), new Card("2", "♦")], [new Card("K", "♠")]];
+
+        game.resign(1);
+
+        expect(game.gameState.playHistory).to.have.lengthOf(1);
+        expect(game.gameState.playHistory[0]).to.deep.equal({
+          round: 2,
+          playerIndex: 1,
+          action: "resign",
+        });
+        expect(game.gameState.gameOver).to.be.true;
+        expect(game.gameState.resigned).to.be.true;
+        expect(game.gameState.resignedPlayer).to.equal(1);
+      });
+
+      it("should record resignation even when the round has no other plays yet", () => {
+        game.gameState.currentPlayer = 0;
+        game.gameState.roundNumber = 5;
+        game.gameState.numPlayers = 3;
+        game.gameState.players = [
+          new HumanPlayer(new GameClient(game), 0),
+          new HumanPlayer(new GameClient(game), 1),
+          new HumanPlayer(new GameClient(game), 2),
+        ];
+        game.gameState.playerHands = [[new Card("A", "♠")], [new Card("K", "♠")], [new Card("Q", "♦")]];
+
+        // Player 1 resigns on their turn — round 5 has no other plays
+        game.resign(1);
+
+        expect(game.gameState.playHistory).to.have.lengthOf(1);
+        expect(game.gameState.playHistory[0]).to.deep.equal({
+          round: 5,
+          playerIndex: 1,
+          action: "resign",
+        });
+      });
+    });
+
+    describe("init() preserves history", () => {
+      it("should NOT clear playHistory when init() is called", () => {
+        const card = new Card("4", "♠");
+        game.gameState.playHistory = [
+          { round: 1, playerIndex: 0, action: "play", cards: [card] },
+          { round: 1, playerIndex: 1, action: "pass" },
+        ];
+
+        game.init();
+
+        expect(game.gameState.playHistory).to.have.lengthOf(2);
+      });
+    });
+
+    describe("Multiple plays in a round", () => {
+      it("should record plays and passes in chronological order", () => {
+        game.gameState.currentPlayer = 0;
+        game.gameState.numPlayers = 3;
+        game.gameState.players = [
+          new HumanPlayer(new GameClient(game), 0),
+          new HumanPlayer(new GameClient(game), 1),
+          new HumanPlayer(new GameClient(game), 2),
+        ];
+        game.gameState.roundNumber = 1;
+
+        // Player 0 plays
+        const playCard1 = new Card("3", "♠");
+        game.gameState.playerHands = [[playCard1, new Card("4", "♠")], [], []];
+        game.gameState.selectedCards = [playCard1];
+        game.playCards();
+
+        // Player 1 passes
+        game.gameState.currentPlayer = 1;
+        game.gameState.playPile = [playCard1];
+        game.gameState.lastPlayerToPlay = 0;
+        game.gameState.playerPassed = [false, true, false];
+        game.passTurn();
+
+        // Player 2 passes
+        game.gameState.currentPlayer = 2;
+        game.passTurn();
+
+        // Player 0 plays again in the new round
+        game.gameState.roundNumber = 2;
+        const playCard2 = new Card("5", "♦");
+        game.gameState.playerHands = [[new Card("4", "♠"), playCard2], [], []];
+        game.gameState.selectedCards = [playCard2];
+        game.playCards();
+
+        expect(game.gameState.playHistory).to.have.lengthOf(4);
+        expect(game.gameState.playHistory[0]).to.deep.equal({ round: 1, playerIndex: 0, action: "play", cards: [playCard1] });
+        expect(game.gameState.playHistory[1]).to.deep.equal({ round: 1, playerIndex: 1, action: "pass" });
+        expect(game.gameState.playHistory[2]).to.deep.equal({ round: 1, playerIndex: 2, action: "pass" });
+        expect(game.gameState.playHistory[3]).to.deep.equal({ round: 2, playerIndex: 0, action: "play", cards: [playCard2] });
+      });
+    });
+  });
 
   describe("Resignation", () => {
     let sandbox;

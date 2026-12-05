@@ -4,6 +4,13 @@ import type { Player } from "../player/base.js";
 import { log } from "../utils.js";
 import { VERSION } from "../version.js";
 
+export interface PlayEntry {
+  action: "play" | "pass" | "win" | "resign";
+  cards?: Card[];
+  playerIndex: number;
+  round: number;
+}
+
 export interface GameState {
   version: string;
   numPlayers: number;
@@ -12,6 +19,7 @@ export interface GameState {
   playerHands: Card[][];
   playerTurns: number[];
   playPile: Card[];
+  playHistory: PlayEntry[];
   currentPlayer: number;
   currentTurn: number;
   selectedCards: Card[];
@@ -79,6 +87,7 @@ export class StateManager {
       playerHands: [],
       playerTurns: [],
       playPile: [],
+      playHistory: [],
       currentPlayer: 0,
       currentTurn: 0,
       selectedCards: [],
@@ -142,6 +151,7 @@ export class StateManager {
       playerHands: [],
       playerTurns: [],
       playPile: [],
+      playHistory: [],
       currentPlayer: 0,
       currentTurn: 0,
       selectedCards: [],

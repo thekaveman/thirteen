@@ -89,8 +89,17 @@ export class Game {
 
   /**
    * Initializes the game state for a new round or game, preserving cumulative wins and game ID.
+   * When numPlayers is 0, sets up empty stats arrays (used during construction).
+   * When numPlayers > 0, resets all round state and deals.
    */
   init(): void {
+    // When numPlayers is 0, just set up empty arrays (during construction)
+    if (this.gameState.numPlayers === 0) {
+      this.gameState.roundsWon = [];
+      this.gameState.gamesResigned = [];
+      this.hooks.onGameInit(new GameClient(this));
+      return;
+    }
     this.#resetForNewGame();
     this.gameState.roundsWon = new Array(this.gameState.numPlayers).fill(0);
     this.gameState.gamesResigned = new Array(this.gameState.numPlayers).fill(0);
@@ -191,6 +200,13 @@ export class Game {
     this.gameState.playerPassed[this.gameState.currentPlayer] = true;
     this.#clearSelectedCards();
 
+    // Record the pass in history
+    this.gameState.playHistory.push({
+      round: this.gameState.roundNumber,
+      playerIndex: this.gameState.currentPlayer,
+      action: "pass",
+    });
+
     this.hooks.onPlayerPassed(new GameClient(this));
 
     // Check if round should end (all non-last players have passed)
@@ -232,6 +248,14 @@ export class Game {
       if (cardIndex > -1) {
         currentPlayerHand.splice(cardIndex, 1);
       }
+    });
+
+    // Record the play in history
+    this.gameState.playHistory.push({
+      round: this.gameState.roundNumber,
+      playerIndex: this.gameState.currentPlayer,
+      action: "play",
+      cards: [...this.gameState.selectedCards],
     });
 
     this.hooks.onPlayerMoved(new GameClient(this));
@@ -278,6 +302,7 @@ export class Game {
 
   /**
    * Resets the entire game, including generating a new game ID and clearing cumulative wins.
+   * Does NOT reset round state — that's handled by setPlayers() or init().
    */
   reset(): void {
     this.id = crypto.randomUUID();
@@ -285,7 +310,6 @@ export class Game {
     this.gameState.gamesWon = new Array(this.gameState.numPlayers).fill(0);
     this.gameState.gamesPlayed = new Array(this.gameState.numPlayers).fill(0);
     this.gameState.gamesResigned = new Array(this.gameState.numPlayers).fill(0);
-    this.init();
     this.hooks.onGameReset(new GameClient(this));
   }
 
@@ -322,8 +346,14 @@ export class Game {
         this.#resetForNewGame();
         this.gameState.playerHands = players.map(() => []);
       }
-      this.save();
     }
+  }
+
+  /**
+   * Clears the play history. Called when starting a brand new game.
+   */
+  clearPlayHistory(): void {
+    this.gameState.playHistory = [];
   }
 
   /**
@@ -397,6 +427,12 @@ export class Game {
     this.gameState.gameOver = true;
     this.gameState.gameStarted = false;
     this.#incrementGamesPlayed();
+    // Record the win in the current round's history
+    this.gameState.playHistory.push({
+      round: this.gameState.roundNumber,
+      playerIndex: this.gameState.currentPlayer,
+      action: "win",
+    });
     this.save();
     this.hooks.onGameWon(new GameClient(this));
   }
@@ -410,6 +446,13 @@ export class Game {
     this.gameState.resigned = true;
     this.gameState.resignedPlayer = playerIndex;
     this.gameState.gameStarted = false;
+
+    // Record the resignation in the current round's history
+    this.gameState.playHistory.push({
+      round: this.gameState.roundNumber,
+      playerIndex: playerIndex,
+      action: "resign",
+    });
 
     // Clear the board and turn state so the UI renders cleanly
     this.gameState.playPile = [];
