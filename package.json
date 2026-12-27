@@ -41,7 +41,7 @@
   },
   "homepage": "https://13.thekaveman.dev/",
   "devDependencies": {
-    "@cloudflare/workers-types": "^5.20261129.1",
+    "@cloudflare/workers-types": "^5.20261202.1",
     "@eslint/js": "^10.0.1",
     "@types/chai": "^5.2.3",
     "@types/jsdom": "^30.0.0",
